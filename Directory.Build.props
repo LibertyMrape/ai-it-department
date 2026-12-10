@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Version>1.0.0</Version>
+    <Authors>Liberty Murape</Authors>
+    <Copyright>Copyright (c) 2026 Liberty Murape</Copyright>
+    <RepositoryUrl>https://github.com/LibertyMrape/ai-it-department</RepositoryUrl>
+  </PropertyGroup>
+</Project>
