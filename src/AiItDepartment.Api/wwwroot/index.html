@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI IT Department — the IT person your business doesn't have</title>
+  <meta name="description" content="Chat-style AI IT assistant for small businesses: network diagnostics, connectivity sizing and security checks.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="tailwind.config.js"></script>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="h-full bg-slate-950 text-slate-100 antialiased">
+  <div class="min-h-full flex flex-col">
+    <header class="border-b border-white/10 bg-slate-900/70 backdrop-blur sticky top-0 z-10">
+      <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-400 grid place-items-center font-black text-slate-950 shadow-lg shadow-indigo-500/30">IT</div>
+        <div class="flex-1">
+          <h1 class="text-lg font-bold leading-tight whitespace-nowrap">AI IT Department</h1>
+          <p class="hidden sm:block text-xs text-slate-400">The on-call IT person for businesses without IT staff</p>
+        </div>
+        <span id="mode" class="text-[11px] sm:text-xs rounded-full border border-white/10 bg-white/5 px-3 py-1 text-slate-300 flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-slate-500" id="mode-dot"></span><span id="mode-text">connecting…</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <!-- Chat -->
+      <section class="flex flex-col rounded-2xl border border-white/10 bg-slate-900/60 shadow-xl h-[80vh] lg:h-[calc(100vh-8.5rem)] min-h-[520px]">
+        <div id="messages" class="relative flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4"></div>
+        <div class="border-t border-white/10 p-3 sm:p-4 space-y-3">
+          <div id="chips" class="flex flex-wrap gap-2">
+            <button class="chip" data-msg="Why is our internet so slow today?">🩺 Why is our internet slow?</button>
+            <button class="chip" data-msg="What internet do we need for 15 staff, 30 devices, 12 video calls a day, 6 CCTV cameras, 2 card machines and 20 GB backup?">📶 Size our connection</button>
+            <button class="chip" data-msg="Is github.com secure?">🔐 Is github.com secure?</button>
+            <button class="chip" data-msg="We have MFA and antivirus but no backups and no password manager">🛡️ Score our security habits</button>
+            <button class="chip" data-msg="Show me the available plans">📋 Plans &amp; prices</button>
+          </div>
+          <form id="chat-form" class="flex gap-2">
+            <input id="chat-input" autocomplete="off" maxlength="2000" placeholder="Describe your IT problem… e.g. “calls keep dropping on Wi-Fi”"
+                   class="flex-1 rounded-xl bg-slate-800 border border-white/10 px-4 py-3 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <button id="send" class="rounded-xl bg-indigo-500 hover:bg-indigo-400 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 transition">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tools panel -->
+      <aside class="rounded-2xl border border-white/10 bg-slate-900/60 shadow-xl p-4 h-fit lg:sticky lg:top-20">
+        <div class="flex gap-1 rounded-xl bg-slate-800 p-1 text-sm" role="tablist">
+          <button class="tab active" data-tab="size">Sizing</button>
+          <button class="tab" data-tab="secure">Security</button>
+          <button class="tab" data-tab="checklist">Checklist</button>
+        </div>
+
+        <form id="size-form" class="panel mt-4 space-y-3" data-panel="size">
+          <p class="text-xs text-slate-400">Answer a few questions; I'll calculate bandwidth and pick the cheapest plan that fits.</p>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="field">Staff<input name="staff" type="number" min="1" value="12"></label>
+            <label class="field">Devices<input name="devices" type="number" min="0" value="20"></label>
+            <label class="field">Video calls / day<input name="videoCallsPerDay" type="number" min="0" value="8"></label>
+            <label class="field">Cloud apps<input name="cloudApps" type="number" min="0" value="4"></label>
+            <label class="field">POS terminals<input name="posTerminals" type="number" min="0" value="2"></label>
+            <label class="field">CCTV cameras<input name="cctvCameras" type="number" min="0" value="4"></label>
+            <label class="field col-span-2">Backup per day (GB)<input name="backupGbPerDay" type="number" min="0" step="0.5" value="10"></label>
+          </div>
+          <label class="check"><input type="checkbox" name="cctvCloudRecording"> Cameras record to the cloud</label>
+          <label class="check"><input type="checkbox" name="noFibre"> Fibre is not available here</label>
+          <button class="btn-primary w-full">Recommend a plan</button>
+        </form>
+
+        <form id="secure-form" class="panel mt-4 space-y-3 hidden" data-panel="secure">
+          <p class="text-xs text-slate-400">Checks HTTPS certificate, security headers and SPF/DMARC email protection.</p>
+          <label class="field">Domain<input name="domain" placeholder="yourbusiness.co.za" required></label>
+          <label class="check"><input type="checkbox" name="scanPorts"> Also check common open ports</label>
+          <label class="check text-amber-300"><input type="checkbox" name="ownershipConfirmed"> I own this server or have written permission to test it</label>
+          <p class="text-[11px] text-amber-200/80 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2">⚖️ Only scan systems you own or are authorised to test. Port checks are blocked without this confirmation.</p>
+          <button class="btn-primary w-full">Run security check</button>
+        </form>
+
+        <form id="checklist-form" class="panel mt-4 space-y-2 hidden" data-panel="checklist">
+          <p class="text-xs text-slate-400 mb-2">Tick what your business already does:</p>
+          <div id="checklist-items" class="space-y-2"></div>
+          <button class="btn-primary w-full mt-2">Score my business</button>
+        </form>
+
+        <div class="mt-5 border-t border-white/10 pt-4">
+          <button id="diagnose-btn" class="w-full rounded-xl border border-emerald-400/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 px-4 py-3 text-sm font-semibold transition">🩺 Run network diagnosis now</button>
+          <p class="mt-2 text-[11px] text-slate-500">Measures ping, packet loss, DNS and download speed from the machine running this app.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="text-center text-xs text-slate-500 pb-4">
+      Open source · MIT · Built with .NET 9 by <a class="underline hover:text-slate-300" href="https://github.com/LibertyMrape">Liberty Murape</a>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
