@@ -1,0 +1,20 @@
+{
+  "currency": "USD",
+  "notes": "Illustrative catalogue for demo purposes. Replace with your local ISP and cloud provider pricing.",
+  "connectivity": [
+    { "id": "lte-home-20",   "name": "LTE Starter 20",       "technology": "LTE",       "downMbps": 20,  "upMbps": 5,   "monthlyPrice": 25,  "dataCapGb": 150,  "typicalLatencyMs": 45,  "sla": false },
+    { "id": "lte-biz-50",    "name": "LTE Business 50",      "technology": "LTE",       "downMbps": 50,  "upMbps": 15,  "monthlyPrice": 55,  "dataCapGb": 500,  "typicalLatencyMs": 40,  "sla": false },
+    { "id": "sat-100",       "name": "Satellite 100",        "technology": "Satellite", "downMbps": 100, "upMbps": 15,  "monthlyPrice": 90,  "dataCapGb": null, "typicalLatencyMs": 45,  "sla": false },
+    { "id": "fibre-25",      "name": "Fibre Lite 25/25",     "technology": "Fibre",     "downMbps": 25,  "upMbps": 25,  "monthlyPrice": 35,  "dataCapGb": null, "typicalLatencyMs": 8,   "sla": false },
+    { "id": "fibre-50",      "name": "Fibre Office 50/50",   "technology": "Fibre",     "downMbps": 50,  "upMbps": 50,  "monthlyPrice": 55,  "dataCapGb": null, "typicalLatencyMs": 6,   "sla": false },
+    { "id": "fibre-100",     "name": "Fibre Office 100/100", "technology": "Fibre",     "downMbps": 100, "upMbps": 100, "monthlyPrice": 80,  "dataCapGb": null, "typicalLatencyMs": 5,   "sla": true  },
+    { "id": "fibre-200",     "name": "Fibre Pro 200/200",    "technology": "Fibre",     "downMbps": 200, "upMbps": 200, "monthlyPrice": 125, "dataCapGb": null, "typicalLatencyMs": 5,   "sla": true  },
+    { "id": "fibre-500",     "name": "Fibre Enterprise 500", "technology": "Fibre",     "downMbps": 500, "upMbps": 500, "monthlyPrice": 240, "dataCapGb": null, "typicalLatencyMs": 4,   "sla": true  },
+    { "id": "fibre-1000",    "name": "Fibre Enterprise 1G",  "technology": "Fibre",     "downMbps": 1000,"upMbps": 1000,"monthlyPrice": 420, "dataCapGb": null, "typicalLatencyMs": 4,   "sla": true  }
+  ],
+  "cloudBundles": [
+    { "id": "cloud-basic",    "name": "Cloud Basic",    "maxUsers": 10,  "pricePerUser": 4,  "basePrice": 0,  "storageGbPerUser": 30,   "backupGb": 100,  "includesEmail": true, "includesDeviceManagement": false },
+    { "id": "cloud-business", "name": "Cloud Business", "maxUsers": 50,  "pricePerUser": 8,  "basePrice": 10, "storageGbPerUser": 100,  "backupGb": 500,  "includesEmail": true, "includesDeviceManagement": true  },
+    { "id": "cloud-pro",      "name": "Cloud Pro",      "maxUsers": 300, "pricePerUser": 14, "basePrice": 25, "storageGbPerUser": 1000, "backupGb": 2000, "includesEmail": true, "includesDeviceManagement": true  }
+  ]
+}
