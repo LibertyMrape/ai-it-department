@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 WORKDIR /src
-COPY Directory.Build.props AiItDepartment.sln ./
+COPY Directory.Build.props AiItDepartment.sln .editorconfig ./
 COPY src/AiItDepartment.Core/AiItDepartment.Core.csproj src/AiItDepartment.Core/
 COPY src/AiItDepartment.Api/AiItDepartment.Api.csproj src/AiItDepartment.Api/
 RUN dotnet restore src/AiItDepartment.Api/AiItDepartment.Api.csproj
