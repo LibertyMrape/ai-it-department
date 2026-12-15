@@ -23,7 +23,7 @@ public sealed class SystemSecurityProbe : ISecurityProbe
     {
         var handler = new SocketsHttpHandler { AllowAutoRedirect = followRedirects, ConnectTimeout = TimeSpan.FromSeconds(8) };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("AiItDepartment-SecurityCheck/1.0 (+https://github.com/LibertyMrape/ai-it-department)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Vaultline-SecurityCheck/1.0");
         return client;
     }
 

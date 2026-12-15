@@ -1,3 +1,4 @@
+using AiItDepartment.Core;
 using System.Globalization;
 using System.Text;
 using AiItDepartment.Core.Network;
@@ -154,8 +155,8 @@ public sealed class AgentToolbox(
     }
 
     public static string HelpText =>
-        """
-        👋 I'm your **AI IT Department** — the IT person your business doesn't have. I can:
+        $"""
+        👋 I'm your **{Brand.Name}** — the IT person your business doesn't have. I can:
 
         - 🩺 **Diagnose slow internet** — real ping, packet loss, DNS timing and a download speed test, with fix steps. _Try: "Why is our internet so slow?"_
         - 📶 **Size your connectivity & cloud** — bandwidth maths + the cheapest plan that fits. _Try: "What internet do we need for 15 staff, 6 cameras and 2 card machines?"_

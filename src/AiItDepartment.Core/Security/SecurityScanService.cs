@@ -16,8 +16,10 @@ public sealed record SecurityScanResult(
     AgentReport Report);
 
 /// <summary>Orchestrates the external security check of a domain and grades it A–F.</summary>
-public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? clock = null)
+public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? clock = null, IHostGuard? guard = null)
 {
+    public const string NotPublicMessage = "Only public websites can be checked from here. That address points to a private or internal network.";
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>Maximum score when any critical finding exists.</summary>
@@ -34,6 +36,11 @@ public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? cloc
         if (options.ScanPorts && !options.OwnershipConfirmed)
         {
             throw new InvalidOperationException(ConsentWarning + " Confirm ownership to enable port checks.");
+        }
+
+        if (guard is not null && !await guard.IsAllowedAsync(domain, ct).ConfigureAwait(false))
+        {
+            throw new ArgumentException(NotPublicMessage, nameof(domainInput));
         }
 
         var mailDomain = SecurityAnalyzer.MailDomain(domain);

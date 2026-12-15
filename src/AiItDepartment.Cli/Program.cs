@@ -1,6 +1,7 @@
 using AiItDepartment.Cli.Commands;
 using Spectre.Console;
 using Spectre.Console.Cli;
+using AiItDepartment.Core;
 
 // AIIT_RECORD_HTML=out.html records the real console output as HTML (used for README screenshots).
 var recordPath = Environment.GetEnvironmentVariable("AIIT_RECORD_HTML");
@@ -33,10 +34,14 @@ app.Configure(config =>
     config.AddCommand<PlansCommand>("plans")
         .WithDescription("Show the connectivity plans and cloud bundles catalogue.");
     config.AddCommand<AskCommand>("ask")
-        .WithDescription("Ask the AI IT Department a question in plain English (one-shot).")
+        .WithDescription($"Ask {Brand.Name} a question in plain English (one-shot).")
         .WithExample("ask", "\"why is our wifi so slow?\"");
     config.AddCommand<ChatCommand>("chat")
-        .WithDescription("Interactive chat with the AI IT Department.");
+        .WithDescription($"Interactive chat with {Brand.Name}.");
+    config.AddCommand<AgentCommand>("agent")
+        .WithDescription("Run the office agent: checks the network every 15 minutes, reports to your portal and runs approved fixes.")
+        .WithExample("agent", "--server", "https://portal.example.com")
+        .WithExample("agent", "--server", "https://portal.example.com", "--allow-elevated-fixes");
 });
 
 var exitCode = await app.RunAsync(args);

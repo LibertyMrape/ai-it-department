@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.svg text
+src/AiItDepartment.Api/wwwroot/app/** linguist-generated=true -diff
+src/AiItDepartment.Api/wwwroot/tailwind.css linguist-generated=true -diff
+src/AiItDepartment.Api/Platform/Migrations/** linguist-generated=true

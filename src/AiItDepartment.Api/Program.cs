@@ -1,14 +1,24 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AiItDepartment.Api;
+using AiItDepartment.Api.Platform;
 using AiItDepartment.Core.Agent;
 using AiItDepartment.Core.Network;
 using AiItDepartment.Core.Reporting;
 using AiItDepartment.Core.Security;
 using AiItDepartment.Core.Sizing;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.AddServerHeader = false;
+    k.Limits.MaxRequestBodySize = 1024 * 1024;
+});
 
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
@@ -18,29 +28,144 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 
 var diagnostics = builder.Configuration.GetSection("Diagnostics").Get<DiagnosticsOptions>() ?? new DiagnosticsOptions();
 builder.Services.AddSingleton(diagnostics);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(_ => PlanCatalogue.LoadOrDefault(builder.Configuration["PlansFile"]));
 builder.Services.AddSingleton<PlanSelector>();
 builder.Services.AddSingleton<INetworkProbe>(_ => new SystemNetworkProbe());
 builder.Services.AddSingleton<ISecurityProbe>(_ => new SystemSecurityProbe());
-builder.Services.AddSingleton(sp => new SecurityScanService(sp.GetRequiredService<ISecurityProbe>()));
+// Only public internet hosts can be scanned: stops the service being used to probe private networks (SSRF).
+builder.Services.AddSingleton<IHostGuard, PublicHostGuard>();
+builder.Services.AddSingleton(sp => new SecurityScanService(sp.GetRequiredService<ISecurityProbe>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IHostGuard>()));
 builder.Services.AddSingleton(sp => AgentFactory.Create(
     sp.GetRequiredService<DiagnosticsOptions>(),
     sp.GetRequiredService<PlanCatalogue>(),
     sp.GetRequiredService<INetworkProbe>(),
     sp.GetRequiredService<ISecurityProbe>(),
-    sp.GetRequiredService<IConfiguration>().GetValue("Llm:Enabled", true) ? AgentFactory.LlmFromEnvironment() : null));
+    sp.GetRequiredService<IConfiguration>().GetValue("Llm:Enabled", true) ? AgentFactory.LlmFromEnvironment() : null,
+    sp.GetRequiredService<IHostGuard>()));
 builder.Services.AddSingleton<ReportStore>();
+
+// ---- Customer platform: accounts, monitoring, fixes, help desk ----
+var dataDir = builder.Configuration["DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "data");
+Directory.CreateDirectory(dataDir);
+var connection = builder.Configuration.GetConnectionString("Default") ?? $"Data Source={Path.Combine(dataDir, "aiit.db")}";
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
+
+// Encryption keys for cookies and encrypted fields live outside the repo, in the data directory (a mounted volume in production).
+builder.Services.AddDataProtection()
+    .SetApplicationName("AiItDepartment")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services.AddIdentityCore<ApplicationUser>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        o.Password.RequiredLength = 10;
+        o.Password.RequireNonAlphanumeric = false;
+        o.Password.RequireUppercase = false;
+        o.Password.RequireLowercase = true;
+        o.Password.RequireDigit = true;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        o.Lockout.AllowedForNewUsers = true;
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "__Host-aiit";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    o.SlidingExpiration = true;
+    // An API: answer 401/403 instead of redirecting to a login page.
+    o.Events.OnRedirectToLogin = ctx => { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = ctx => { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(5));
+builder.Services.AddAntiforgery(o =>
+{
+    o.HeaderName = "X-CSRF-TOKEN";
+    o.Cookie.Name = "__Host-aiit-csrf";
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+});
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("whatsapp", c => c.Timeout = TimeSpan.FromSeconds(15));
+
+builder.Services.Configure<PlatformOptions>(builder.Configuration.GetSection("Platform"));
+builder.Services.Configure<MonitoringOptions>(builder.Configuration.GetSection("Monitoring"));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection("WhatsApp"));
+builder.Services.AddSingleton<FieldProtector>();
+builder.Services.AddScoped<AuditLog>();
+builder.Services.AddScoped<IAlertChannel, EmailAlertChannel>();
+builder.Services.AddScoped<WhatsAppAlertChannel>();
+builder.Services.AddScoped<IAlertChannel>(sp => sp.GetRequiredService<WhatsAppAlertChannel>());
+builder.Services.AddSingleton<WhatsAppInboundLog>();
+builder.Services.AddScoped<AlertService>();
+builder.Services.AddScoped<MonitoringService>();
+builder.Services.AddScoped<FixService>();
+builder.Services.AddScoped<HelpdeskService>();
+builder.Services.AddScoped<SignInMonitor>();
+builder.Services.AddScoped<QuarterlyReportService>();
+builder.Services.AddHostedService<MonitoringScheduler>();
+
+// Behind a reverse proxy (Render, Fly, nginx) the real client address arrives in X-Forwarded-For.
+// It is only trusted from the proxies listed in ForwardedHeaders:KnownProxies / KnownNetworks.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var ip)) o.KnownProxies.Add(ip);
+    }
+
+    foreach (var net in builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+    {
+        if (System.Net.IPNetwork.TryParse(net, out var n)) o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(n.BaseAddress, n.PrefixLength));
+    }
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.AddHsts(o => { o.MaxAge = TimeSpan.FromDays(365); o.IncludeSubDomains = true; });
+
+static RateLimitPartition<string> PerIp(HttpContext ctx, int permits, TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window });
 
 // Outbound probes are not free: keep a public demo from being used as a scanner.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("probes", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("probes", ctx => PerIp(ctx, 20, TimeSpan.FromMinutes(1)));
+    o.AddPolicy("auth", ctx => PerIp(ctx, builder.Configuration.GetValue("RateLimits:AuthPerMinute", 10), TimeSpan.FromMinutes(1)));
+    o.AddPolicy("portal", ctx => PerIp(ctx, builder.Configuration.GetValue("RateLimits:PortalPerMinute", 300), TimeSpan.FromMinutes(1)));
+    o.AddPolicy("help", ctx => PerIp(ctx, 20, TimeSpan.FromMinutes(1)));
+    o.AddPolicy("webhook", ctx => PerIp(ctx, 120, TimeSpan.FromMinutes(1)));
+    o.AddPolicy("agent", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Request.Headers.Authorization.ToString() is { Length: > 0 } a ? AgentTokens.Hash(a) : ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
+app.UseForwardedHeaders();
+app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 
 app.Use(async (ctx, next) =>
 {
@@ -50,19 +175,33 @@ app.Use(async (ctx, next) =>
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    h["Content-Security-Policy"] = "default-src 'self'; script-src 'self' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
+    h["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    h["Cross-Origin-Opener-Policy"] = "same-origin";
+    if (ctx.Request.Path.StartsWithSegments("/api")) h["Cache-Control"] = "no-store";
     await next();
 });
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseMiddleware<OrgUserMiddleware>();
+app.UseAuthorization();
+
+app.MapAuth();
+app.MapOrg();
+app.MapAdmin();
+app.MapAgent();
+app.MapWhatsAppWebhook();
+// The portal is a single-page app: unknown /app/* paths load its index page.
+app.MapFallbackToFile("/app/{*path:nonfile}", "app/index.html");
 
 var api = app.MapGroup("/api");
 
 api.MapGet("/health", (ItAgent agent) => Results.Ok(new
 {
     status = "ok",
+    brand = AiItDepartment.Core.Brand.Name,
     mode = agent.LlmEnabled ? "llm" : "offline-rules",
     model = agent.LlmModel,
     version = typeof(ItAgent).Assembly.GetName().Version?.ToString(),

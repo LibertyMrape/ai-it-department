@@ -5,6 +5,7 @@ using AiItDepartment.Core.Security;
 using AiItDepartment.Core.Sizing;
 using Spectre.Console;
 using Spectre.Console.Cli;
+using AiItDepartment.Core;
 
 namespace AiItDepartment.Cli.Commands;
 
@@ -252,7 +253,7 @@ public sealed class ChatCommand : AsyncCommand
     public override async Task<int> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
     {
         var agent = AgentFactory.Create(new DiagnosticsOptions(), PlanCatalogue.LoadDefault(), llm: AgentFactory.LlmFromEnvironment());
-        AnsiConsole.Write(new FigletText("AI IT Dept").Color(Color.SlateBlue1));
+        AnsiConsole.Write(new FigletText(Brand.Name).Color(Color.SlateBlue1));
         AnsiConsole.MarkupLine($"[grey]Mode: {(agent.LlmEnabled ? "LLM tool-calling (" + Markup.Escape(agent.LlmModel ?? "") + ")" : "offline rule-based planner")}. Type 'exit' to quit.[/]\n");
         Print(await agent.HandleAsync("help", cancellationToken));
         while (!cancellationToken.IsCancellationRequested)
@@ -271,8 +272,136 @@ public sealed class ChatCommand : AsyncCommand
     internal static void Print(AgentResponse res)
     {
         AnsiConsole.Write(new Panel(Markup.Escape(res.Reply.Replace("**", string.Empty, StringComparison.Ordinal)))
-            .Header($"[bold green] AI IT Department [/][grey]({Markup.Escape(res.Mode)}{(res.Intent is null ? "" : " · " + res.Intent)})[/]")
+            .Header($"[bold green] {Markup.Escape(Brand.Name)} [/][grey]({Markup.Escape(res.Mode)}{(res.Intent is null ? "" : " · " + res.Intent)})[/]")
             .RoundedBorder()
             .BorderColor(Color.SlateBlue1));
+    }
+}
+
+public sealed class AgentCommand : AsyncCommand<AgentCommand.Settings>
+{
+    public sealed class Settings : CommandSettings
+    {
+        [CommandOption("--server <URL>")]
+        [Description("Your portal address, for example https://portal.example.com")]
+        public string? Server { get; init; }
+
+        [CommandOption("--token-file <PATH>")]
+        [Description("Read the office token from this file instead of the AIIT_AGENT_TOKEN environment variable.")]
+        public string? TokenFile { get; init; }
+
+        [CommandOption("--once")]
+        [Description("Check in once, run any approved fixes, then exit.")]
+        public bool Once { get; init; }
+
+        [CommandOption("--allow-elevated-fixes")]
+        [Description("Allow fixes that need administrator rights. Only works when the agent itself runs as an admin service.")]
+        public bool AllowElevatedFixes { get; init; }
+
+        [CommandOption("--no-fixes")]
+        [Description("Monitor only: refuse every fix.")]
+        public bool NoFixes { get; init; }
+
+        [CommandOption("--expected <MBPS>")]
+        [Description("The download speed the office pays for (Mbps).")]
+        public double? Expected { get; init; }
+
+        [CommandOption("--speed-test-hours <HOURS>")]
+        [Description("Hours between download speed tests (about 10 MB each). 0 turns them off. Default 6.")]
+        public double SpeedTestHours { get; init; } = 6;
+
+        [CommandOption("--allow-http")]
+        [Description("Allow a plain http:// server (local testing only).")]
+        public bool AllowHttp { get; init; }
+
+        public override ValidationResult Validate() =>
+            string.IsNullOrWhiteSpace(Server) || !Uri.TryCreate(Server, UriKind.Absolute, out _)
+                ? ValidationResult.Error("--server must be the full portal address, for example https://portal.example.com")
+                : SpeedTestHours < 0 ? ValidationResult.Error("--speed-test-hours cannot be negative") : ValidationResult.Success();
+    }
+
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellationToken)
+    {
+        var token = settings.TokenFile is { } f ? (await File.ReadAllTextAsync(f, cancellationToken)).Trim() : Environment.GetEnvironmentVariable("AIIT_AGENT_TOKEN")?.Trim();
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            AnsiConsole.MarkupLine("[red]No office token.[/] Set AIIT_AGENT_TOKEN or use --token-file. The token is shown once when you add the office in the portal.");
+            return 1;
+        }
+
+        var server = new Uri(settings.Server!.EndsWith('/') ? settings.Server : settings.Server + "/");
+        var probe = new SystemNetworkProbe();
+        var runner = new AiItDepartment.Core.Fixes.FixRunner(
+            new AiItDepartment.Core.Fixes.ProcessCommandRunner(),
+            probe,
+            new AiItDepartment.Core.Fixes.FixRunnerOptions { AllowElevatedFixes = settings.AllowElevatedFixes, FixesEnabled = !settings.NoFixes },
+            AiItDepartment.Core.Fixes.FixRunner.CurrentPlatform,
+            Environment.IsPrivilegedProcess);
+        using var agent = new AiItDepartment.Core.Monitoring.OfficeAgent(
+            new AiItDepartment.Core.Monitoring.OfficeAgentOptions
+            {
+                Server = server,
+                Token = token,
+                AllowHttp = settings.AllowHttp,
+                ExpectedDownMbps = settings.Expected,
+                SpeedTestEvery = TimeSpan.FromHours(settings.SpeedTestHours),
+            },
+            probe,
+            runner);
+
+        if (settings.AllowElevatedFixes && !Environment.IsPrivilegedProcess)
+        {
+            AnsiConsole.MarkupLine("[yellow]Admin fixes were allowed, but this agent is not running with admin rights, so they stay off.[/] Ask your IT admin to install it as a service.");
+        }
+
+        AnsiConsole.MarkupLine($"Fixes this computer can run: [bold]{Markup.Escape(string.Join(", ", agent.SupportedFixes.DefaultIfEmpty("none")))}[/]");
+        var nextCheck = TimeSpan.Zero;
+        var failures = 0;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var (response, diagnosis) = await agent.HeartbeatAsync(cancellationToken);
+                AnsiConsole.MarkupLine($"[grey]{DateTime.Now:HH:mm}[/] {Markup.Escape(response.OfficeName)}: network [bold]{Markup.Escape(diagnosis.Verdict)}[/]");
+                nextCheck = TimeSpan.FromSeconds(Math.Clamp(response.NextCheckSeconds, 60, 3600));
+                failures = 0;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(ex.Message)}[/]");
+                return 3;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                failures++;
+                AnsiConsole.MarkupLine($"[yellow]Could not reach the portal:[/] {Markup.Escape(ex.Message)}");
+                nextCheck = TimeSpan.FromSeconds(Math.Min(900, 30 * Math.Pow(2, Math.Min(failures, 5))));
+            }
+
+            // Poll for approved fixes every 30 seconds between network checks.
+            var until = DateTime.UtcNow + nextCheck;
+            do
+            {
+                try
+                {
+                    foreach (var (job, outcome) in await agent.RunJobsAsync(cancellationToken))
+                    {
+                        AnsiConsole.MarkupLine($"Fix [bold]{Markup.Escape(job.FixId)}[/]: {Markup.Escape(outcome.Status.ToString())}. {Markup.Escape(outcome.Message)}");
+                    }
+                }
+                catch (HttpRequestException)
+                {
+                    // Try again on the next poll.
+                }
+
+                if (settings.Once) return 0;
+                var wait = until - DateTime.UtcNow;
+                if (wait <= TimeSpan.Zero) break;
+                await Task.Delay(wait < TimeSpan.FromSeconds(30) ? wait : TimeSpan.FromSeconds(30), cancellationToken);
+            }
+            while (true);
+        }
+
+        return 0;
     }
 }

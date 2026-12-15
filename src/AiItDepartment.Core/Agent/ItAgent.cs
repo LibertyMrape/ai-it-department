@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AiItDepartment.Core.Reporting;
 using AiItDepartment.Core.Sizing;
+using AiItDepartment.Core;
 
 namespace AiItDepartment.Core.Agent;
 
@@ -21,7 +22,7 @@ public sealed record AgentResponse(
 public sealed class ItAgent(AgentToolbox tools, IIntentPlanner planner, ILlmClient? llm = null)
 {
     public const string SystemPrompt =
-        "You are 'AI IT Department', a friendly, practical IT technician for small businesses in Africa that have no IT staff. " +
+        $"You are '{Brand.Name}', a friendly, practical IT technician for small businesses in Africa that have no IT staff. " +
         "Always use the provided tools to measure or calculate instead of guessing. Explain results in plain language, " +
         "lead with the verdict, give at most 5 concrete fix steps, mention costs in the catalogue currency. " +
         "Never scan ports unless the user explicitly confirms they own or are authorised to test the host.";

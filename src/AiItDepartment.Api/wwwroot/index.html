@@ -3,11 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI IT Department — the IT person your business doesn't have</title>
+  <title>The IT person your business doesn&#39;t have</title>
   <meta name="description" content="Chat-style AI IT assistant for small businesses: network diagnostics, connectivity sizing and security checks.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="tailwind.config.js"></script>
+  <link rel="stylesheet" href="tailwind.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body class="h-full bg-slate-950 text-slate-100 antialiased">
@@ -16,12 +15,13 @@
       <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
         <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-400 grid place-items-center font-black text-slate-950 shadow-lg shadow-indigo-500/30">IT</div>
         <div class="flex-1">
-          <h1 class="text-lg font-bold leading-tight whitespace-nowrap">AI IT Department</h1>
+          <h1 id="brand" class="text-lg font-bold leading-tight whitespace-nowrap">&nbsp;</h1>
           <p class="hidden sm:block text-xs text-slate-400">The on-call IT person for businesses without IT staff</p>
         </div>
         <span id="mode" class="text-[11px] sm:text-xs rounded-full border border-white/10 bg-white/5 px-3 py-1 text-slate-300 flex items-center gap-2">
           <span class="h-2 w-2 rounded-full bg-slate-500" id="mode-dot"></span><span id="mode-text">connecting…</span>
         </span>
+        <a href="/app/" class="text-xs sm:text-sm rounded-lg bg-indigo-500 hover:bg-indigo-400 px-3 py-1.5 font-semibold text-white">Sign in</a>
       </div>
     </header>
 

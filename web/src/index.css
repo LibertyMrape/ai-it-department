@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Oxblood & Gold: a calm, professional palette for a clinical audience. */
+@theme {
+  --font-sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --color-background: #f7f4ef;
+  --color-foreground: #2b2d34;
+  --color-card: #ffffff;
+  --color-card-foreground: #2b2d34;
+  --color-muted: #efe9e1;
+  --color-muted-foreground: #6f6560;
+  --color-border: #e3dbd1;
+  --color-input: #dcd2c6;
+  --color-ring: #6b2737;
+  --color-primary: #6b2737;
+  --color-primary-foreground: #fbf7f2;
+  --color-secondary: #f1ebe3;
+  --color-secondary-foreground: #2b2d34;
+  --color-accent: #c9a227;
+  --color-accent-foreground: #2b2d34;
+  --color-destructive: #b42318;
+  --color-success: #2f7d4f;
+  --color-warning: #b7791f;
+  --color-sidebar: #2b2d34;
+  --color-sidebar-foreground: #e9e4dc;
+  --radius: 0.65rem;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-background text-foreground antialiased; }

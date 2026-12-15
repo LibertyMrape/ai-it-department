@@ -12,14 +12,43 @@ namespace AiItDepartment.Tests;
 
 public sealed class TestApiFactory : WebApplicationFactory<Program>
 {
+    private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "aiit-tests-" + Guid.NewGuid().ToString("N"));
+
+    public TestApiFactory()
+    {
+        // Cookies are Secure-only, so talk to the test server over https.
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Llm:Enabled", "false");
+        builder.UseSetting("DataDirectory", _dataDir);
+        builder.UseSetting("Monitoring:Enabled", "false");
+        builder.UseSetting("RateLimits:AuthPerMinute", "1000");
+        builder.UseSetting("Platform:AdminEmails:0", "provider@example.com");
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<INetworkProbe>(new FakeNetworkProbe());
             s.AddSingleton<ISecurityProbe>(FakeSecurityProbe.WellConfigured());
+            s.AddSingleton<IHostGuard>(new AllowAllHostGuard());
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            try
+            {
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                Directory.Delete(_dataDir, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 }
 
@@ -46,7 +75,7 @@ public class ApiTests(TestApiFactory factory) : IClassFixture<TestApiFactory>
         var html = await r.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        Assert.Contains("AI IT Department", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"brand\"", html, StringComparison.Ordinal);
         Assert.Equal("DENY", r.Headers.GetValues("X-Frame-Options").Single());
         Assert.Contains("frame-ancestors 'none'", r.Headers.GetValues("Content-Security-Policy").Single(), StringComparison.Ordinal);
     }
