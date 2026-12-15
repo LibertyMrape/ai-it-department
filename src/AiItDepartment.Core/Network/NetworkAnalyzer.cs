@@ -34,13 +34,21 @@ public static class NetworkAnalyzer
 
         var reachable = m.Pings.Where(p => p.Reachable).ToList();
         var wifi = primary?.IsWireless == true;
+        // A finished download proves the internet works even when every ping is blocked
+        // (cloud servers and many business firewalls drop ping).
+        var downloadWorked = m.Throughput is { Success: true, Bytes: > 0 };
 
         // Gateway (LAN) health separates "your Wi-Fi/router" from "your ISP".
         var lanProblem = false;
         var lanHealthy = false;
         if (m.Gateway is { } gw)
         {
-            if (!gw.Reachable)
+            if (!gw.Reachable && downloadWorked)
+            {
+                findings.Add(new Finding(Severity.Info, "Router does not answer pings",
+                    $"The router at {gw.Host} ignores ping, which is common. The speed test still downloaded, so the router is passing traffic.", []));
+            }
+            else if (!gw.Reachable)
             {
                 findings.Add(new Finding(Severity.Warning, "Router did not answer pings",
                     $"The router at {gw.Host} did not reply. Some routers block ping, so this is only a problem if browsing is also failing.",
@@ -66,7 +74,13 @@ public static class NetworkAnalyzer
             }
         }
 
-        if (m.Pings.Count > 0 && reachable.Count == 0)
+        if (m.Pings.Count > 0 && reachable.Count == 0 && downloadWorked)
+        {
+            findings.Add(new Finding(Severity.Info, "Ping is blocked on this network",
+                $"None of the test hosts ({string.Join(", ", m.Pings.Select(p => p.Host))}) answered ping, but the speed test downloaded fine, so the internet is working. Latency could not be measured here.",
+                ["Run the diagnosis from an office PC to measure latency and packet loss."]));
+        }
+        else if (m.Pings.Count > 0 && reachable.Count == 0)
         {
             findings.Add(new Finding(Severity.Critical, "Internet unreachable",
                 $"None of the test hosts ({string.Join(", ", m.Pings.Select(p => p.Host))}) replied.",

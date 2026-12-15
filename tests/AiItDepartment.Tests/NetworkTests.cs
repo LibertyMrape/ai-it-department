@@ -83,6 +83,28 @@ public class NetworkAnalyzerTests
     }
 
     [Fact]
+    public void BlockedPing_WithWorkingDownload_IsNotAnOutage()
+    {
+        // Cloud servers often drop ping, but the speed test proves the internet works.
+        var noReplies = new[] { NetworkMath.Summarise("1.1.1.1", 5, []), NetworkMath.Summarise("8.8.8.8", 5, []) };
+        var f = NetworkAnalyzer.Analyze(M(pings: noReplies, gateway: NetworkMath.Summarise("169.254.1.1", 5, [])));
+
+        Assert.DoesNotContain(f, x => x.Title == "Internet unreachable");
+        Assert.Contains(f, x => x.Title == "Ping is blocked on this network");
+        Assert.Contains(f, x => x.Title == "Router does not answer pings" && x.Severity == Severity.Info);
+        Assert.Equal("Healthy", NetworkAnalyzer.Verdict(f));
+    }
+
+    [Fact]
+    public void NoReplies_AndFailedDownload_IsCritical()
+    {
+        var noReplies = new[] { NetworkMath.Summarise("1.1.1.1", 5, []) };
+        var f = NetworkAnalyzer.Analyze(M(pings: noReplies, tp: new ThroughputResult("u", false, 0, 0, "timed out")));
+
+        Assert.Contains(f, x => x.Title == "Internet unreachable" && x.Severity == Severity.Critical);
+    }
+
+    [Fact]
     public void NoGateway_AndNoReplies_AreCritical()
     {
         var down = new InterfaceInfo("Ethernet", "NIC", "Ethernet", false, 0, [], [], []);
