@@ -15,7 +15,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="grid min-h-full lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-sidebar p-10 text-sidebar-foreground lg:flex">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary font-black text-accent">IT</div>
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent font-black text-accent-foreground">IT</div>
           <span className="text-lg font-semibold text-white">{BRAND}</span>
         </div>
         <div className="max-w-md">
@@ -23,7 +23,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <ul className="mt-6 grid gap-3 text-sm">
             {['Website and email security checked daily', 'Office network watched every 15 minutes', 'Safe one-click fixes, approved by your IT lead', 'Cyber and Data Protection Act readiness, tracked'].map((t) => (
               <li key={t} className="flex gap-2">
-                <ShieldCheck className="h-5 w-5 shrink-0 text-accent" /> {t}
+                <ShieldCheck className="h-5 w-5 shrink-0 text-highlight" /> {t}
               </li>
             ))}
           </ul>

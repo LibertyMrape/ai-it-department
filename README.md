@@ -61,7 +61,7 @@ A multi-tenant service a practice signs up to. Everything below is in `src/AiItD
 | 💳 | **Plans** (Starter, Practice, Group) with limits enforced. Billing is a stub: no payments are taken. |
 | 🔐 | **Security**: Secure SameSite cookies, CSRF tokens, strict CSP, rate limits, SSRF guard on checks, contact details encrypted at rest, agent tokens stored only as hashes, tenant isolation on every query. See [Security](docs/SECURITY.md). |
 
-The full requirement list and status is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+The full requirement list and status is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The corporate colour scheme and UI rules are in [docs/DESIGN.md](docs/DESIGN.md).
 
 <!-- status:start -->
 **Status** (updated automatically on 2026-12-15): 19 of 19 requirements done, 169 automated tests passing.

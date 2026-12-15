@@ -81,7 +81,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="flex h-full">
       <aside className={cn('fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-sm font-black text-accent">IT</div>
+          <div className="grid h-9 w-9 place-items-center rounded-lg bg-accent text-sm font-black text-accent-foreground">IT</div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-white">{BRAND}</p>
             <p className="truncate text-xs text-sidebar-foreground/60">{me.organisation.name}</p>
