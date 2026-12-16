@@ -1,0 +1,44 @@
+name: Refresh README status
+
+# After every merge to main, rewrite the status block in README.md
+# (requirements done, tests passing, date) and commit it if it changed.
+on:
+  push:
+    branches: [main]
+    paths-ignore: [README.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-status
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Run tests
+        run: dotnet test --configuration Release --logger "trx;LogFileName=results.trx"
+
+      - name: Update README status
+        run: python3 scripts/update-readme.py 'tests/**/TestResults/*.trx'
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "README already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs: refresh README status [skip ci]"
+          git push

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using AiItDepartment.Core;
 
 namespace AiItDepartment.Core.Reporting;
 
@@ -34,7 +35,7 @@ public static class ReportRenderer
         var sb = new StringBuilder();
         sb.Append("# ").AppendLine(report.Title).AppendLine();
         sb.Append("_Generated ").Append(report.GeneratedAt.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture))
-          .AppendLine(" by AI IT Department_").AppendLine();
+          .AppendLine($" by {Brand.Name}_").AppendLine();
         sb.AppendLine(report.Summary).AppendLine();
 
         foreach (var section in report.Sections)
@@ -118,7 +119,7 @@ public static class ReportRenderer
         sb.Append("<h1>").Append(E(report.Title)).AppendLine("</h1>");
         sb.Append("<p class=\"meta\">Generated ")
           .Append(E(report.GeneratedAt.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)))
-          .AppendLine(" by AI IT Department</p>");
+          .AppendLine($" by {Brand.Name}</p>");
         sb.Append("<p>").Append(E(report.Summary)).AppendLine("</p>");
 
         foreach (var section in report.Sections)

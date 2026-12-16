@@ -488,3 +488,8 @@ node_modules/
 /reports/
 *.local.json
 .env
+
+# Local database, uploads and encryption keys (never commit)
+src/AiItDepartment.Api/data/
+data/
+web/node_modules/

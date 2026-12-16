@@ -1,4 +1,4 @@
-// AI IT Department — vanilla JS chat client (no build step).
+// Vanilla JS chat client (no build step).
 (() => {
   'use strict';
   const $ = (s, el = document) => el.querySelector(s);
@@ -71,7 +71,7 @@
   function addBot(res) {
     const wrap = document.createElement('div');
     wrap.className = 'flex gap-3 items-start';
-    wrap.innerHTML = `<div class="h-8 w-8 shrink-0 rounded-lg bg-gradient-to-br from-indigo-500 to-emerald-400 grid place-items-center text-[11px] font-black text-slate-950">IT</div>`;
+    wrap.innerHTML = `<div class="h-8 w-8 shrink-0 rounded-lg bg-gradient-to-br from-blue-500 to-teal-400 grid place-items-center text-[11px] font-black text-slate-950">IT</div>`;
     const bubble = document.createElement('div');
     bubble.className = 'bubble bot';
     bubble.innerHTML = markdown(res.reply || res.error || '…');
@@ -184,13 +184,14 @@
   });
 
   fetch('/api/health').then((r) => r.json()).then((h) => {
+    if (h.brand) { $('#brand').textContent = h.brand; document.title = h.brand; }
     const llm = h.mode === 'llm';
-    $('#mode-dot').className = `h-2 w-2 rounded-full ${llm ? 'bg-indigo-400' : 'bg-emerald-400'}`;
+    $('#mode-dot').className = `h-2 w-2 rounded-full ${llm ? 'bg-blue-400' : 'bg-teal-400'}`;
     $('#mode-text').textContent = llm ? `LLM tool-calling · ${h.model}` : 'Offline mode · rule-based planner';
   }).catch(() => { $('#mode-text').textContent = 'server offline'; });
 
   addBot({
-    reply: "👋 Hi! I'm your **AI IT Department** — the IT person your business doesn't have.\n\n" +
+    reply: "👋 Hi! I'm your IT helper, the IT person your business doesn't have.\n\n" +
       "- 🩺 **Diagnose slow internet** with real ping, packet-loss, DNS and speed tests\n" +
       "- 📶 **Size your connectivity & cloud** and pick the cheapest plan that fits\n" +
       "- 🔐 **Check your website's security** — HTTPS, headers, SPF/DMARC\n" +

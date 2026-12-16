@@ -39,6 +39,27 @@ public class ItAgentRulesTests
     }
 
     [Fact]
+    public async Task HostedPortal_AnswersSlowInternetFromOfficeAgents_NotTheServer()
+    {
+        var probe = new FakeNetworkProbe { DnsMs = 400 };
+        var options = new AgentOptions(AllowLocalNetworkTest: false, OfficeContext: "- **Main office**: Degraded 5 min ago, 3.1 Mbps download");
+        var res = await TestData.Agent(net: probe).HandleAsync("why is the internet so slow?", options);
+
+        Assert.Equal(Intent.NetworkDiagnosis, res.Intent);
+        Assert.Contains("Main office", res.Reply, StringComparison.Ordinal);
+        Assert.DoesNotContain("Slow DNS lookups", res.Reply, StringComparison.Ordinal);
+        Assert.Equal([AgentOptions.OfficeReportsTool], res.ToolsUsed);
+    }
+
+    [Fact]
+    public void OfficeNetworkAnswer_WithoutAgents_ExplainsHowToInstallOne()
+    {
+        var text = ItAgent.OfficeNetworkAnswer(null);
+        Assert.Contains("office agent", text, StringComparison.Ordinal);
+        Assert.Contains("Restart the router", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PortScanWithoutConsent_WarnsAndOnlyRunsPassiveChecks()
     {
         var sec = FakeSecurityProbe.WellConfigured("mybiz.co.za");

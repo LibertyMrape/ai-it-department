@@ -6,26 +6,50 @@ public sealed record ChecklistItem(string Id, string Question, int Weight, strin
 
 public sealed record ChecklistResult(int Score, int MaxScore, double Percent, string Grade, IReadOnlyList<ChecklistItem> Passed, IReadOnlyList<ChecklistItem> Missing)
 {
-    public AgentReport ToReport() => new()
+    public AgentReport ToReport() => ChecklistScoring.ToReport(this, SecurityChecklist.Items, "Small-Business Security Checklist", "checklist");
+}
+
+/// <summary>Shared scoring and report building for weighted yes/no checklists.</summary>
+public static class ChecklistScoring
+{
+    public static ChecklistResult Score(IReadOnlyList<ChecklistItem> items, IReadOnlyDictionary<string, bool> answers)
     {
-        Title = "Small-Business Security Checklist",
-        Kind = "checklist",
-        Summary = $"Score {Percent:0}/100 (grade {Grade}). {Missing.Count} improvement(s) recommended, highest impact first.",
-        Sections =
-        [
-            new ReportSection
-            {
-                Heading = "Results",
-                TableHeaders = ["Control", "Status", "Weight"],
-                TableRows = [.. SecurityChecklist.Items.Select(i => (IReadOnlyList<string>)[i.Question, Passed.Contains(i) ? "✅ yes" : "❌ no", i.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture)])],
-            },
-            new ReportSection
-            {
-                Heading = "What to do next",
-                Findings = [.. Missing.Select(m => new Finding(m.Weight >= 10 ? Severity.Critical : Severity.Warning, m.Question, m.Why, [m.Fix]))],
-            },
-        ],
-    };
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(answers);
+        var passed = items.Where(i => answers.TryGetValue(i.Id, out var yes) && yes).ToList();
+        var missing = items.Except(passed).OrderByDescending(i => i.Weight).ToList();
+        var max = items.Sum(i => i.Weight);
+        var score = passed.Sum(i => i.Weight);
+        var pct = max == 0 ? 100 : Math.Round(100.0 * score / max, 0);
+        return new ChecklistResult(score, max, pct, SecurityAnalyzer.Grade(pct), passed, missing);
+    }
+
+    public static AgentReport ToReport(ChecklistResult result, IReadOnlyList<ChecklistItem> items, string title, string kind, string? note = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(items);
+        return new AgentReport
+        {
+            Title = title,
+            Kind = kind,
+            Summary = $"Score {result.Percent:0}/100 (grade {result.Grade}). {result.Missing.Count} improvement(s) recommended, highest impact first.",
+            Sections =
+            [
+                new ReportSection
+                {
+                    Heading = "Results",
+                    Body = note,
+                    TableHeaders = ["Control", "Status", "Weight"],
+                    TableRows = [.. items.Select(i => (IReadOnlyList<string>)[i.Question, result.Passed.Contains(i) ? "✅ yes" : "❌ no", i.Weight.ToString(System.Globalization.CultureInfo.InvariantCulture)])],
+                },
+                new ReportSection
+                {
+                    Heading = "What to do next",
+                    Findings = [.. result.Missing.Select(m => new Finding(m.Weight >= 10 ? Severity.Critical : Severity.Warning, m.Question, m.Why, [m.Fix]))],
+                },
+            ],
+        };
+    }
 }
 
 /// <summary>Ten weighted controls that matter most for a small business without IT staff (total 100 points).</summary>
@@ -45,14 +69,5 @@ public static class SecurityChecklist
         new("offboarding", "Accounts and access are removed the day someone leaves", 7, "Former staff (or their leaked passwords) keep access otherwise.", "Keep a simple leaver checklist: email, cloud apps, Wi-Fi password, alarm codes."),
     ];
 
-    public static ChecklistResult Score(IReadOnlyDictionary<string, bool> answers)
-    {
-        ArgumentNullException.ThrowIfNull(answers);
-        var passed = Items.Where(i => answers.TryGetValue(i.Id, out var yes) && yes).ToList();
-        var missing = Items.Except(passed).OrderByDescending(i => i.Weight).ToList();
-        var max = Items.Sum(i => i.Weight);
-        var score = passed.Sum(i => i.Weight);
-        var pct = Math.Round(100.0 * score / max, 0);
-        return new ChecklistResult(score, max, pct, SecurityAnalyzer.Grade(pct), passed, missing);
-    }
+    public static ChecklistResult Score(IReadOnlyDictionary<string, bool> answers) => ChecklistScoring.Score(Items, answers);
 }

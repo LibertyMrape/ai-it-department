@@ -1,0 +1,7 @@
+/* Compiled Tailwind for the public chat page (replaces the Tailwind CDN so the CSP can stay strict). */
+@import "tailwindcss" source(none);
+@source "../../src/AiItDepartment.Api/wwwroot/index.html";
+@source "../../src/AiItDepartment.Api/wwwroot/app.js";
+@theme {
+  --font-sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+}

@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🛠️ AI IT Department
+# 🛡️ Vaultline
 
-**The IT person your small business doesn't have.**
+**Monthly IT and data-protection care for small clinics, dental practices and pharmacies.**
 
 A chat-style AI agent with *real* tools: it measures your internet, works out what connection and cloud bundle you actually need, and checks your website and email security, then hands you a plain-English report with the fix steps.
 
@@ -13,7 +13,7 @@ A chat-style AI agent with *real* tools: it measures your internet, works out wh
 ![Works offline](https://img.shields.io/badge/LLM-optional-10b981)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-<img src="docs/screenshots/chat-sizing.png" alt="AI IT Department chat UI sizing a connection for a 15-person business" width="900">
+<img src="docs/screenshots/chat-sizing.png" alt="Vaultline chat UI sizing a connection for a 15-person business" width="900">
 
 </div>
 
@@ -27,7 +27,7 @@ Most small businesses (shops, clinics, accounting firms, schools, guest houses) 
 - Their website's **certificate quietly expires**, and nobody has set up **SPF/DMARC**, so anyone can send email that looks like it came from them.
 - Basic hygiene like **MFA, tested backups and a guest Wi-Fi** never gets done, because nobody owns it.
 
-**AI IT Department** acts as that missing IT person. You ask it a question in plain English, it runs real measurements, and it explains what is wrong and what to do about it. Every answer comes with a downloadable report you can forward to your ISP or web developer.
+**Vaultline** acts as that missing IT person. You ask it a question in plain English, it runs real measurements, and it explains what is wrong and what to do about it. Every answer comes with a downloadable report you can forward to your ISP or web developer.
 
 > Built as an independent concept for small and medium businesses across Africa, where connectivity options (fibre, LTE, satellite) and prices vary a lot and IT support is expensive. The plan catalogue is a plain JSON file, so it can be adapted to any market.
 
@@ -42,6 +42,33 @@ Most small businesses (shops, clinics, accounting firms, schools, guest houses) 
 | 🤖 | **Agent layer** | An **offline rule-based planner** (weighted intent scoring and regex argument extraction) routes every message to a tool, with **no API key required**. If `OPENAI_API_KEY` is set, an **OpenAI-compatible LLM uses function calling** to choose tools and summarise results, and it falls back to the rule-based planner automatically if the LLM fails. |
 | 📄 | **Reports** | Every tool produces a renderer-agnostic report, downloadable as **Markdown** or standalone **HTML** (print it to PDF from the browser). |
 | 🖥️ | **Three front-ends** | A single-page chat web UI (ASP.NET Core minimal API, vanilla JS and Tailwind), a polished **Spectre.Console CLI** (`aiit`), and a JSON API. |
+
+## 🏥 The Vaultline portal
+
+A multi-tenant service a practice signs up to. Everything below is in `src/AiItDepartment.Api/Platform` (API) and `web/` (React + shadcn/ui portal at `/app/`). Set `Platform:DemoEnabled` to show a **View the live demo** button that opens a read-only sample practice.
+
+| | What end users get |
+|---|---|
+| 👤 | **Accounts and roles**: owner, IT approver and staff; sign-up with a free trial, lockout after 5 failed sign-ins, password change, staff accounts with temporary passwords. |
+| 🏢 | **Premises-only sign-in**: staff (and optionally approvers) can only use the portal from the practice's own internet address. Owners can always sign in, so nobody is locked out. |
+| 🌐 | **Scheduled website checks** with history, trend chart and instant alerts when the grade drops or a certificate is near expiry. |
+| 🖥️ | **Office agent** (`aiit agent`): reports network health every 15 minutes, raises an alert when an office goes offline. |
+| 🧹 | **One-click fixes** for non-technical staff (clear the DNS cache, reconnect to the router, unstick the printer queue, correct the clock, quick virus scan, switch to reliable DNS, free up temp space). Fixes that need admin rights go to the practice's IT approver first. **No admin password is ever asked for, shown or stored**: the agent runs elevated fixes under its own service identity, every action is audited, and most can be undone. |
+| 🤖 | **AI assistant**: everyone signed in can ask the AI about the network, a website's security, email safety or what IT they need, and get a plain-language answer and a report. |
+| 💬 | **Ask IT**: staff ask questions in plain language and get an instant AI-written answer (or the standard answer when AI is off) plus a suggested fix. The same question **3 times in an hour is flagged as suspicious** and alerts the approvers. |
+| 🚨 | **Alerts by email and WhatsApp**, with a **Send test alert** button. See [WhatsApp testing](docs/WHATSAPP-TESTING.md). |
+| 📋 | **Audit log** of every sign-in, fix, approval and setting change, visible to approvers. |
+| ✅ | **Data-protection readiness checklist** (Cyber and Data Protection Act) and security checklist, plus a **quarterly report** in HTML or Markdown. |
+| 💳 | **Plans** (Starter, Practice, Group) with limits enforced. Billing is a stub: no payments are taken. |
+| 🔐 | **Security**: Secure SameSite cookies, CSRF tokens, strict CSP, rate limits, SSRF guard on checks, contact details encrypted at rest, agent tokens stored only as hashes, tenant isolation on every query. See [Security](docs/SECURITY.md). |
+
+The full requirement list and status is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The corporate colour scheme and UI rules are in [docs/DESIGN.md](docs/DESIGN.md).
+
+<!-- status:start -->
+**Status** (updated automatically on 2026-12-16): 21 of 21 requirements done, 192 automated tests passing.
+
+Still to come: Taking payments; Windows service installer for the agent; Real WhatsApp alert template; Sending real email.
+<!-- status:end -->
 
 ## 📸 Screenshots
 
@@ -154,15 +181,21 @@ cd ai-it-department
 dotnet build
 dotnet test
 
-# Web UI + API → http://localhost:5080
-dotnet run --project src/AiItDepartment.Api --urls http://localhost:5080
+# Build the portal (Node 22)
+cd web && npm ci && npm run build && cd ..
+
+# Chat + portal → https://localhost:7080 (portal at /app/)
+dotnet dev-certs https --trust
+dotnet run --project src/AiItDepartment.Api --launch-profile https
 ```
+
+The portal's sign-in cookie is HTTPS-only, so use the https address when you sign in locally. Settings that are secrets (SMTP password, WhatsApp token) go in `dotnet user-secrets` or environment variables, never in `appsettings.json`. See [.env.example](.env.example).
 
 ### Docker
 
 ```bash
-docker build -t ai-it-department .
-docker run --rm -p 8080:8080 ai-it-department
+docker build -t vaultline .
+docker run --rm -p 8080:8080 -v vaultline-data:/app/data vaultline
 # → http://localhost:8080
 ```
 
@@ -173,6 +206,8 @@ export OPENAI_API_KEY=sk-...                     # enables tool-calling mode
 export OPENAI_MODEL=gpt-4o-mini                  # optional (default)
 export OPENAI_BASE_URL=https://api.openai.com/v1 # optional: any OpenAI-compatible server (Ollama, LM Studio, OpenRouter…)
 ```
+
+The same key also powers the portal: an **AI assistant** page for every signed-in person, and **AI-written answers in Ask IT** (password and sign-in questions always keep the fixed, reviewed answer, and fixes, alerts and suspicious-repeat checks stay rule-based, so a crafted message can't change them). Answers that ask for a secret or give raw admin commands are rejected and replaced with the standard answer. See [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md#turning-the-ai-on) for hosted setup.
 
 The header badge in the UI shows which mode is active. If the LLM errors or times out, the agent answers with the rule-based planner and records why in `plannerReason`.
 
@@ -237,6 +272,17 @@ aiit chat                                       # interactive agent REPL
 }
 ```
 
+Portal settings (all optional, secrets from the environment only):
+
+| Section | Keys |
+|---|---|
+| `DataDirectory` | Where the SQLite database and encryption keys live (default `data`) |
+| `DATABASE_URL` | Optional PostgreSQL address; when set, data and sign-in keys are stored there instead of SQLite |
+| `Platform` | `AdminEmails` (provider console), `PublicUrl`, `AllowSignup`, `TrialDays` |
+| `Smtp` | `Host`, `Port`, `User`, `From`, `EnableSsl`; password via `Smtp__Password` |
+| `WhatsApp` | `PhoneNumberId`, `TemplateName`, `TemplateLanguage`, `TemplateHasBodyParameter`; `WhatsApp__AccessToken`, `WhatsApp__AppSecret`, `WhatsApp__VerifyToken` from the environment |
+| `ForwardedHeaders` | `KnownProxies`, `KnownNetworks` when running behind a reverse proxy, so premises-only sign-in sees the real address |
+
 The plans catalogue ([`plans.json`](src/AiItDepartment.Core/Data/plans.json)) uses **illustrative USD prices**. Swap in your local ISP's real tiers and the recommendations adapt automatically.
 
 ## 🧪 Testing
@@ -249,10 +295,12 @@ The xUnit suite covers the sizing maths and plan selection, header/TLS/SPF/DMARC
 
 ## 🗺️ Roadmap
 
-- [ ] Scheduled monitoring: run `diagnose` every N minutes and chart latency/loss over a day (SQLite + simple charts)
-- [ ] Multi-site view for businesses with branches
+- [x] Scheduled monitoring with history and alerts (office agent + website checks)
+- [x] Multi-site view for businesses with branches
+- [ ] Real billing (currently a stub)
+- [ ] Windows service installer for the office agent
 - [ ] Wi-Fi survey helper (signal strength and channel congestion via `netsh wlan` / `nmcli`)
-- [ ] Certificate-expiry and DMARC-report email alerts
+- [x] Certificate-expiry alerts by email and WhatsApp
 - [ ] Local-language replies (isiZulu, Shona, Swahili, French, Portuguese) via the LLM mode
 - [ ] Pluggable plan catalogues per country, with community-maintained price lists
 - [ ] PDF export using a headless renderer
@@ -262,7 +310,7 @@ The xUnit suite covers the sizing maths and plan selection, header/TLS/SPF/DMARC
 - **Only scan systems you own or have written permission to test.** Unauthorised port scanning may be illegal where you live. Port checks are **off by default**, and the API, CLI and chat all **refuse to run them without explicit ownership confirmation**.
 - The passive checks (certificate, public HTTP headers, public DNS TXT records) only read information that every browser and mail server already sees.
 - Network diagnostics measure *your own* connection, from the machine running the app.
-- No telemetry. Reports are kept in memory (the last 200) and never written to disk by the API. In LLM mode, your message and the tool results are sent to the LLM provider you configure. Offline mode sends nothing anywhere.
+- No telemetry. Chat reports are kept in memory (the last 200). Portal data is stored in the practice's own database with contact details encrypted, and an owner can export or delete everything from Settings. In LLM mode, your message and the tool results are sent to the LLM provider you configure. Offline mode sends nothing anywhere.
 - The plan prices are illustrative and not tied to any real provider.
 
 ## 👤 Author

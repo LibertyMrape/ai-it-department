@@ -16,8 +16,22 @@ public sealed record SecurityScanResult(
     AgentReport Report);
 
 /// <summary>Orchestrates the external security check of a domain and grades it A–F.</summary>
-public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? clock = null)
+/// <summary>Helpers for showing argument errors to people.</summary>
+public static class ArgumentExceptionExtensions
 {
+    /// <summary>The message without .NET's " (Parameter 'x')" suffix.</summary>
+    public static string UserMessage(this ArgumentException ex)
+    {
+        ArgumentNullException.ThrowIfNull(ex);
+        return ex.ParamName is null ? ex.Message : ex.Message.Replace($" (Parameter '{ex.ParamName}')", string.Empty, StringComparison.Ordinal);
+    }
+}
+
+public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? clock = null, IHostGuard? guard = null)
+{
+    public const string NotPublicMessage = "Only public websites can be checked from here. That address points to a private or internal network.";
+    public const string NotFoundMessage = "I couldn't find that address on the internet. Check the spelling, or use your public website's address.";
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
     /// <summary>Maximum score when any critical finding exists.</summary>
@@ -34,6 +48,13 @@ public sealed class SecurityScanService(ISecurityProbe probe, TimeProvider? cloc
         if (options.ScanPorts && !options.OwnershipConfirmed)
         {
             throw new InvalidOperationException(ConsentWarning + " Confirm ownership to enable port checks.");
+        }
+
+        if (guard is not null)
+        {
+            var check = await guard.CheckAsync(domain, ct).ConfigureAwait(false);
+            if (check == HostCheck.NotFound) throw new ArgumentException(NotFoundMessage, nameof(domainInput));
+            if (check != HostCheck.Allowed) throw new ArgumentException(NotPublicMessage, nameof(domainInput));
         }
 
         var mailDomain = SecurityAnalyzer.MailDomain(domain);

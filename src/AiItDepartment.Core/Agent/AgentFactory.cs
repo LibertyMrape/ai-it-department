@@ -12,13 +12,14 @@ public static class AgentFactory
         PlanCatalogue catalogue,
         INetworkProbe? networkProbe = null,
         ISecurityProbe? securityProbe = null,
-        ILlmClient? llm = null)
+        ILlmClient? llm = null,
+        IHostGuard? hostGuard = null)
     {
         var net = networkProbe ?? new SystemNetworkProbe();
         var toolbox = new AgentToolbox(
             opts => new NetworkDiagnosticsService(net, opts),
             diagnostics,
-            new SecurityScanService(securityProbe ?? new SystemSecurityProbe()),
+            new SecurityScanService(securityProbe ?? new SystemSecurityProbe(), guard: hostGuard),
             new PlanSelector(catalogue));
         return new ItAgent(toolbox, new RuleBasedPlanner(), llm);
     }
