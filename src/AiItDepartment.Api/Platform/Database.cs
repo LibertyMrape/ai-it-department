@@ -13,6 +13,9 @@ namespace AiItDepartment.Api.Platform;
 /// </summary>
 public static class DatabaseSetup
 {
+    /// <summary>The PostgreSQL schema that holds Vaultline's tables and keys.</summary>
+    public const string Schema = "vaultline";
+
     /// <summary>The Npgsql connection string, or null when PostgreSQL isn't configured.</summary>
     public static string? PostgresConnection(IConfiguration config)
     {
@@ -59,8 +62,9 @@ public static class DatabaseSetup
 
         var creator = db.GetService<IRelationalDatabaseCreator>();
         if (!await creator.ExistsAsync(ct).ConfigureAwait(false)) await creator.CreateAsync(ct).ConfigureAwait(false);
+        await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS {Schema}", ct).ConfigureAwait(false);
         var tables = await db.Database
-            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'AspNetUsers'")
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = {Schema} AND table_name = 'AspNetUsers'")
             .SingleAsync(ct).ConfigureAwait(false);
         if (tables == 0) await creator.CreateTablesAsync(ct).ConfigureAwait(false);
     }
@@ -74,7 +78,7 @@ public sealed class PostgresXmlRepository(string connectionString) : IXmlReposit
         using var c = new NpgsqlConnection(connectionString);
         c.Open();
         using var cmd = new NpgsqlCommand(
-            "CREATE TABLE IF NOT EXISTS data_protection_keys (friendly_name text PRIMARY KEY, xml text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())", c);
+            "CREATE SCHEMA IF NOT EXISTS " + DatabaseSetup.Schema + "; CREATE TABLE IF NOT EXISTS " + DatabaseSetup.Schema + ".data_protection_keys (friendly_name text PRIMARY KEY, xml text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())", c);
         cmd.ExecuteNonQuery();
         return true;
     });
@@ -84,7 +88,7 @@ public sealed class PostgresXmlRepository(string connectionString) : IXmlReposit
         _ = ready.Value;
         using var c = new NpgsqlConnection(connectionString);
         c.Open();
-        using var cmd = new NpgsqlCommand("SELECT xml FROM data_protection_keys ORDER BY created_at", c);
+        using var cmd = new NpgsqlCommand("SELECT xml FROM " + DatabaseSetup.Schema + ".data_protection_keys ORDER BY created_at", c);
         using var reader = cmd.ExecuteReader();
         var list = new List<XElement>();
         while (reader.Read()) list.Add(XElement.Parse(reader.GetString(0)));
@@ -98,7 +102,7 @@ public sealed class PostgresXmlRepository(string connectionString) : IXmlReposit
         using var c = new NpgsqlConnection(connectionString);
         c.Open();
         using var cmd = new NpgsqlCommand(
-            "INSERT INTO data_protection_keys (friendly_name, xml) VALUES (@n, @x) ON CONFLICT (friendly_name) DO UPDATE SET xml = EXCLUDED.xml", c);
+            "INSERT INTO " + DatabaseSetup.Schema + ".data_protection_keys (friendly_name, xml) VALUES (@n, @x) ON CONFLICT (friendly_name) DO UPDATE SET xml = EXCLUDED.xml", c);
         cmd.Parameters.AddWithValue("n", friendlyName);
         cmd.Parameters.AddWithValue("x", element.ToString(SaveOptions.DisableFormatting));
         cmd.ExecuteNonQuery();

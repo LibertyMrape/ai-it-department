@@ -19,6 +19,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     {
         ArgumentNullException.ThrowIfNull(builder);
         base.OnModelCreating(builder);
+        // On PostgreSQL keep every table in a private schema, never "public", which hosts such as Supabase publish through their web API.
+        if (Database.IsNpgsql()) builder.HasDefaultSchema(DatabaseSetup.Schema);
 
         builder.Entity<ApplicationUser>(e =>
         {

@@ -22,6 +22,7 @@ Render's free web services have no lasting disk, so with the default SQLite file
 
 - Render allows one free PostgreSQL database per workspace, and it expires 30 days after creation (14 more days to upgrade before it is deleted).
 - Supabase's free PostgreSQL has no expiry date but pauses after a week without use; add `?sslmode=require` to its address.
+- On PostgreSQL, Vaultline keeps all its tables in its own `vaultline` schema, never in `public`, so Supabase's web API does not publish them.
 - Add `DATABASE_URL` as a secret environment variable in Render. Never commit it.
 
 ## Turning the AI on
