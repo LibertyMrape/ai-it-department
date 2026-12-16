@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { Flag, Send, ShieldAlert } from 'lucide-react'
+import { Flag, Send, ShieldAlert, Sparkles } from 'lucide-react'
 import { post } from '@/lib/api'
 import { useApi } from '@/lib/hooks'
 import { useAuth } from '@/lib/auth'
@@ -55,10 +55,12 @@ function RequestCard({ r, approver, catalogue, onChange }: { r: HelpReq; approve
           {r.suspicious && <Badge variant="destructive"><Flag className="h-3 w-3" /> Suspicious repeat</Badge>}
           <span className="ml-auto text-xs text-muted-foreground">{approver ? `${r.userName} · ` : ''}{ago(r.createdAt)}</span>
         </div>
-        <p className="text-sm">{r.message}</p>
-        <div className="rounded-lg bg-muted/60 p-3 text-sm">
-          <p className="mb-1 text-xs font-medium text-muted-foreground">Quick answer</p>
-          <p className="whitespace-pre-line">{r.autoReply}</p>
+        <p className="text-sm font-medium leading-relaxed">{r.message}</p>
+        <div className={r.aiAnswered ? 'rounded-lg border border-accent/20 bg-accent/5 p-4 text-sm' : 'rounded-lg bg-muted/60 p-4 text-sm'}>
+          <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+            {r.aiAnswered ? <><Sparkles className="h-3.5 w-3.5 text-accent" /> <span className="text-accent">AI answer</span></> : 'Standard answer'}
+          </p>
+          <p className="whitespace-pre-line leading-relaxed">{r.autoReply}</p>
           {fixes.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {fixes.map((f) => (
@@ -119,7 +121,9 @@ export function HelpPage() {
 
   return (
     <>
-      <PageHeader title={approver ? 'Help desk' : 'Ask IT'} description="Describe the problem in your own words. You get a quick answer straight away, and IT sees your request." />
+      <PageHeader title={approver ? 'Help desk' : 'Ask IT'} description={me?.ai.enabled
+          ? 'Describe the problem in your own words. The AI answers straight away, and your IT approver sees every request.'
+          : 'Describe the problem in your own words. You get an answer straight away, and your IT approver sees every request.'} />
       <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
         <Card className="h-fit">
           <CardHeader>
@@ -143,13 +147,13 @@ export function HelpPage() {
                   </NativeSelect>
                 </Field>
               )}
-              <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send to IT'}</Button>
+              <Button type="submit" disabled={busy}>{busy ? (me?.ai.enabled ? 'Getting an answer…' : 'Sending…') : 'Send to IT'}</Button>
             </form>
           </CardContent>
         </Card>
         <div className="grid h-fit gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">{approver ? 'All requests' : 'Your requests'}</h2>
+          <div className="flex min-h-8 items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{approver ? 'All requests' : 'Your requests'}</h2>
             {approver && (
               <label className="flex items-center gap-2 text-sm">
                 <Switch checked={onlySuspicious} onCheckedChange={setOnlySuspicious} /> Only suspicious

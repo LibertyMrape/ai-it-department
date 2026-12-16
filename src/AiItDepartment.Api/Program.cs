@@ -36,12 +36,16 @@ builder.Services.AddSingleton<ISecurityProbe>(_ => new SystemSecurityProbe());
 // Only public internet hosts can be scanned: stops the service being used to probe private networks (SSRF).
 builder.Services.AddSingleton<IHostGuard, PublicHostGuard>();
 builder.Services.AddSingleton(sp => new SecurityScanService(sp.GetRequiredService<ISecurityProbe>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IHostGuard>()));
+// One AI client for the chat agent and the staff help desk; null (rules only) when no AI key is set.
+builder.Services.AddSingleton(sp => new LlmHolder(
+    sp.GetRequiredService<IConfiguration>().GetValue("Llm:Enabled", true) ? AgentFactory.LlmFromEnvironment() : null));
+builder.Services.AddSingleton<HelpdeskAi>();
 builder.Services.AddSingleton(sp => AgentFactory.Create(
     sp.GetRequiredService<DiagnosticsOptions>(),
     sp.GetRequiredService<PlanCatalogue>(),
     sp.GetRequiredService<INetworkProbe>(),
     sp.GetRequiredService<ISecurityProbe>(),
-    sp.GetRequiredService<IConfiguration>().GetValue("Llm:Enabled", true) ? AgentFactory.LlmFromEnvironment() : null,
+    sp.GetRequiredService<LlmHolder>().Client,
     sp.GetRequiredService<IHostGuard>()));
 builder.Services.AddSingleton<ReportStore>();
 

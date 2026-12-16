@@ -1,10 +1,12 @@
-import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, Building2, Globe, LifeBuoy, Wrench } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { AlertTriangle, ArrowRight, Bell, Bot, Building2, Flag, Globe, LifeBuoy, MessageSquare, Sparkles, Wrench } from 'lucide-react'
 import { useApi } from '@/lib/hooks'
 import { useAuth } from '@/lib/auth'
 import { ago } from '@/lib/utils'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Empty, ErrorNote, GradeBadge, Loading, PageHeader, SeverityBadge, Stat, VerdictBadge } from '@/components/common'
 
 interface Dashboard {
@@ -43,6 +45,45 @@ function Trend({ points }: { points: { date: string; score: number }[] }) {
   )
 }
 
+function AskAi({ enabled, model }: { enabled: boolean; model?: string | null }) {
+  const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  function go(e: FormEvent) {
+    e.preventDefault()
+    navigate(q.trim() ? `/assistant?q=${encodeURIComponent(q.trim())}` : '/assistant')
+  }
+  return (
+    <Card className="overflow-hidden border-0 bg-sidebar text-sidebar-foreground shadow-md">
+      <CardContent className="grid gap-5 p-6 md:grid-cols-[1fr_1.4fr] md:items-center">
+        <div className="flex items-start gap-4">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+            <Bot className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="flex items-center gap-2 text-base font-semibold text-white">
+              Your AI IT assistant
+              <span className="rounded bg-highlight/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-highlight">{enabled ? 'AI on' : 'Basic mode'}</span>
+            </p>
+            <p className="mt-1 text-sm text-sidebar-foreground/75">
+              Ask in plain words: slow internet, a website check, email safety or what IT you need.{enabled && model ? ` Powered by ${model}.` : ''}
+            </p>
+          </div>
+        </div>
+        <form onSubmit={go} className="flex gap-2">
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="For example: why is the office Wi-Fi so slow?"
+            className="h-11 border-white/15 bg-white/10 text-white placeholder:text-sidebar-foreground/55 focus-visible:ring-highlight"
+            aria-label="Ask the AI assistant"
+          />
+          <Button type="submit" variant="accent" className="h-11 shrink-0 px-5"><Sparkles /> Ask</Button>
+        </form>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function OverviewPage() {
   const { me } = useAuth()
   const { data, error, loading } = useApi<Dashboard>('/api/org/dashboard')
@@ -55,25 +96,41 @@ export function OverviewPage() {
         title={`Good day, ${me?.name.split(' ')[0] ?? ''}`}
         description={a ? 'Everything your practice needs from IT, in one place.' : 'Ask IT for help or fix a common problem in one click.'}
         actions={
-          <Button asChild variant="accent">
-            <Link to="/help"><LifeBuoy /> Ask IT</Link>
+          <Button asChild variant="outline">
+            <Link to="/help"><LifeBuoy /> {a ? 'Help desk' : 'Ask IT'}</Link>
           </Button>
         }
       />
       <ErrorNote error={error} />
       {data && (
         <div className="grid gap-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {a && <Stat label="Open alerts" value={data.openAlertCount} tone={data.openAlertCount > 0 ? 'warn' : 'good'} />}
-            <Stat label="Open help requests" value={data.openHelpRequests} />
-            {a && <Stat label="Fixes to approve" value={data.pendingApprovals} tone={data.pendingApprovals > 0 ? 'warn' : undefined} />}
-            {a && <Stat label="Suspicious requests" value={data.suspiciousRequests30d} hint="Last 30 days" tone={data.suspiciousRequests30d > 0 ? 'bad' : 'good'} />}
-          </div>
+          <AskAi enabled={!!me?.ai.enabled} model={me?.ai.model} />
+          {a ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Stat label="Open alerts" value={data.openAlertCount} icon={Bell} hint="Needing attention" tone={data.openAlertCount > 0 ? 'warn' : 'good'} />
+              <Stat label="Open help requests" value={data.openHelpRequests} icon={MessageSquare} hint="From your staff" />
+              <Stat label="Fixes to approve" value={data.pendingApprovals} icon={Wrench} hint="Waiting for a yes" tone={data.pendingApprovals > 0 ? 'warn' : undefined} />
+              <Stat label="Suspicious requests" value={data.suspiciousRequests30d} icon={Flag} hint="Last 30 days" tone={data.suspiciousRequests30d > 0 ? 'bad' : 'good'} />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Stat label="Your open requests" value={data.openHelpRequests} icon={MessageSquare} hint="IT will reply here" />
+              <Card>
+                <CardContent className="flex h-full flex-col justify-between gap-3 p-5">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Something not working?</p>
+                    <p className="mt-2 text-sm">Fix common problems in one click, without an admin password.</p>
+                  </div>
+                  <Button asChild size="sm" variant="outline" className="w-fit"><Link to="/fixes">Fix a problem <ArrowRight /></Link></Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
           {a && data.pendingApprovals > 0 && (
             <Card className="border-accent/50 bg-accent/5">
               <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <p className="text-sm"><Wrench className="mr-2 inline h-4 w-4" />{data.pendingApprovals} fix request(s) are waiting for your approval.</p>
+                <p className="flex items-center gap-2 text-sm font-medium"><Wrench className="h-4 w-4 text-accent" />{data.pendingApprovals === 1 ? '1 fix request is' : `${data.pendingApprovals} fix requests are`} waiting for your approval.</p>
                 <Button asChild size="sm"><Link to="/fixes">Review <ArrowRight /></Link></Button>
               </CardContent>
             </Card>
@@ -91,11 +148,11 @@ export function OverviewPage() {
                 ) : (
                   <ul className="divide-y divide-border">
                     {data.openAlerts.map((al) => (
-                      <li key={al.id} className="flex items-center gap-3 py-2.5">
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-                        <span className="flex-1 text-sm">{al.title}</span>
+                      <li key={al.id} className="flex items-center gap-3 py-3">
+                        <AlertTriangle className={al.severity === 'Critical' ? 'h-4 w-4 shrink-0 text-destructive' : 'h-4 w-4 shrink-0 text-warning'} />
+                        <span className="min-w-0 flex-1 truncate text-sm">{al.title}</span>
                         <SeverityBadge severity={al.severity} />
-                        <span className="w-20 text-right text-xs text-muted-foreground">{ago(al.createdAt)}</span>
+                        <span className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground sm:block">{ago(al.createdAt)}</span>
                       </li>
                     ))}
                   </ul>
@@ -128,8 +185,9 @@ export function OverviewPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2"><Building2 className="h-4 w-4" /> Offices</CardTitle>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Building2 className="h-4 w-4 text-muted-foreground" /> Offices</CardTitle>
+                <CardDescription>Checked by the office agent every 15 minutes.</CardDescription>
               </CardHeader>
               <CardContent>
                 {data.offices.length === 0 ? (
@@ -137,9 +195,9 @@ export function OverviewPage() {
                 ) : (
                   <ul className="divide-y divide-border">
                     {data.offices.map((o) => (
-                      <li key={o.id} className="flex items-center justify-between py-2.5 text-sm">
-                        <span>{o.name}</span>
-                        <span className="flex items-center gap-3">
+                      <li key={o.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                        <span className="min-w-0 truncate font-medium">{o.name}</span>
+                        <span className="flex shrink-0 items-center gap-3">
                           <span className="text-xs text-muted-foreground">{o.lastSeenAt ? `seen ${ago(o.lastSeenAt)}` : ''}</span>
                           <VerdictBadge verdict={o.lastVerdict} online={o.lastSeenAt ? o.online : undefined} />
                         </span>
@@ -151,7 +209,8 @@ export function OverviewPage() {
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Globe className="h-4 w-4" /> Websites and email</CardTitle>
+                <CardTitle className="flex items-center gap-2"><Globe className="h-4 w-4 text-muted-foreground" /> Websites and email</CardTitle>
+                <CardDescription>Security checked every day.</CardDescription>
               </CardHeader>
               <CardContent>
                 {data.sites.length === 0 ? (
@@ -159,9 +218,9 @@ export function OverviewPage() {
                 ) : (
                   <ul className="divide-y divide-border">
                     {data.sites.map((s) => (
-                      <li key={s.id} className="flex items-center justify-between py-2.5 text-sm">
-                        <span>{s.domain}</span>
-                        <span className="flex items-center gap-3">
+                      <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                        <span className="min-w-0 truncate font-medium">{s.domain}</span>
+                        <span className="flex shrink-0 items-center gap-3">
                           <span className="text-xs text-muted-foreground">{s.lastScanAt ? ago(s.lastScanAt) : ''}</span>
                           <GradeBadge grade={s.lastGrade} />
                         </span>

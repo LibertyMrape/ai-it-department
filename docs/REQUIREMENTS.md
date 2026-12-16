@@ -25,6 +25,8 @@ Status as of the `feature/pitch-ready-platform` branch. **Done** means built and
 | 17 | Plans with limits (sites, offices, staff, WhatsApp) | Done | `SubscriptionPlans` |
 | 18 | Export all data and delete the practice | Done | Settings |
 | 19 | Provider console for Vaultline staff | Done | `/provider`, `Platform:AdminEmails` |
+| 20 | AI at the centre: an AI assistant for everyone signed in, and AI-written answers in Ask IT with a safe fallback | Done | `Platform/HelpdeskAi.cs`, AI assistant page; needs an AI provider key (`OPENAI_API_KEY`) |
+| 21 | Read-only live demo for pitches | Done | `Platform/Demo.cs`, `Platform:DemoEnabled` |
 
 ## Not built yet
 
@@ -33,5 +35,4 @@ Status as of the `feature/pitch-ready-platform` branch. **Done** means built and
 | Taking payments | Billing is a stub on purpose; plans change without charging |
 | Windows service installer for the agent | Today the customer's admin installs it with the commands in AGENT-INSTALL.md |
 | Real WhatsApp alert template | Needs Meta to approve an `it_alert` template on a business number |
-| Hosted demo | Not deployed; runs locally or in Docker |
 | Sending real email | Needs an SMTP account in configuration |

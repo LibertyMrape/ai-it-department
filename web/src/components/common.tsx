@@ -2,16 +2,26 @@ import type { ReactNode } from 'react'
 import { Badge } from './ui/badge'
 import { Card, CardContent } from './ui/card'
 import { cn } from '@/lib/utils'
-import { Loader2 } from 'lucide-react'
+import { Loader2, type LucideIcon } from 'lucide-react'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  )
+}
+
+/** A heading inside a page, above a list or a group of cards. */
+export function SectionTitle({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{children}</h2>
+      {actions}
     </div>
   )
 }
@@ -30,16 +40,23 @@ export function ErrorNote({ error }: { error: string | null }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{children}</div>
+  return <div className="rounded-lg border border-dashed border-border bg-background/60 px-6 py-10 text-center text-sm text-muted-foreground">{children}</div>
 }
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: 'good' | 'warn' | 'bad' }) {
+export function Stat({ label, value, hint, tone, icon: Icon }: { label: string; value: ReactNode; hint?: string; tone?: 'good' | 'warn' | 'bad'; icon?: LucideIcon }) {
   return (
     <Card>
-      <CardContent className="p-5">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className={cn('mt-2 text-3xl font-semibold', tone === 'good' && 'text-success', tone === 'warn' && 'text-warning', tone === 'bad' && 'text-destructive')}>{value}</p>
-        {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      <CardContent className="flex items-start justify-between gap-3 p-5">
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className={cn('mt-2 text-3xl font-semibold tabular-nums', tone === 'good' && 'text-success', tone === 'warn' && 'text-warning', tone === 'bad' && 'text-destructive')}>{value}</p>
+          <p className="mt-1 h-4 text-xs text-muted-foreground">{hint}</p>
+        </div>
+        {Icon && (
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+            <Icon className="h-4 w-4" />
+          </div>
+        )}
       </CardContent>
     </Card>
   )

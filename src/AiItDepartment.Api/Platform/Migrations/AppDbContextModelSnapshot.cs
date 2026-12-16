@@ -337,6 +337,9 @@ namespace AiItDepartment.Api.Platform.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AiAnswered")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("AutoReply")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -520,6 +523,9 @@ namespace AiItDepartment.Api.Platform.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("EmailAlerts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDemo")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")

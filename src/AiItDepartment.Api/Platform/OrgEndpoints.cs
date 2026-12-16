@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using AiItDepartment.Api;
 using AiItDepartment.Core.Fixes;
 using AiItDepartment.Core.Reporting;
 using AiItDepartment.Core.Security;
@@ -33,7 +34,7 @@ public static class OrgEndpoints
 
     private static void MapProfile(RouteGroupBuilder org)
     {
-        org.MapGet("/me", (OrgUser u) => Results.Ok(new
+        org.MapGet("/me", (OrgUser u, LlmHolder llm) => Results.Ok(new
         {
             id = u.Id,
             name = u.Name,
@@ -41,7 +42,8 @@ public static class OrgEndpoints
             role = u.Role,
             isApprover = u.IsApprover,
             isPlatformAdmin = u.IsPlatformAdmin,
-            organisation = new { id = u.OrgId, name = u.Organisation.Name, plan = u.Organisation.Plan, status = u.Organisation.Status, trialEndsAt = u.Organisation.TrialEndsAt },
+            organisation = new { id = u.OrgId, name = u.Organisation.Name, plan = u.Organisation.Plan, status = u.Organisation.Status, trialEndsAt = u.Organisation.TrialEndsAt, isDemo = u.Organisation.IsDemo },
+            ai = new { enabled = llm.Enabled, model = llm.Model },
         }));
 
         org.MapGet("/profile", (OrgUser u, FieldProtector fields, HttpContext ctx) =>
@@ -524,6 +526,7 @@ public static class OrgEndpoints
         topicName = HelpTopics.Find(h.Topic).Name,
         h.Message,
         h.AutoReply,
+        h.AiAnswered,
         suggestedFixes = h.SuggestedFixes.Split(',', StringSplitOptions.RemoveEmptyEntries),
         h.Status,
         suspicious = approver && h.Suspicious,
@@ -551,6 +554,26 @@ public static class OrgEndpoints
         org.MapPost("/help/{id:guid}/respond", (Guid id, HelpRespondRequest req, OrgUser u, HelpdeskService help, CancellationToken ct) =>
             Run(async () => HelpView(await help.RespondAsync(u, id, req.Response ?? string.Empty, req.Close, ct).ConfigureAwait(false), approver: true)))
             .AddEndpointFilter(Approver);
+
+        // The AI assistant: the same agent as the public chat page, for signed-in staff.
+        org.MapGet("/assistant/status", (LlmHolder llm) => Results.Ok(new { enabled = llm.Enabled, model = llm.Model }));
+
+        org.MapPost("/assistant", async (AssistantRequest req, OrgUser u, AiItDepartment.Core.Agent.ItAgent agent, ReportStore store, AuditLog audit, CancellationToken ct) =>
+        {
+            var message = (req.Message ?? string.Empty).Trim();
+            if (message.Length is < 1 or > 2000) return Results.BadRequest(new ApiError("Message must be 1 to 2000 characters."));
+            try
+            {
+                var res = await agent.HandleAsync(message, ct).ConfigureAwait(false);
+                var id = res.Report is null ? null : store.Add(res.Report);
+                await audit.WriteAsync(u.OrgId, "assistant.asked", res.Intent?.ToString() ?? "question", u.Id, u.Name, ct).ConfigureAwait(false);
+                return Results.Ok(new { res.Reply, res.Mode, res.ToolsUsed, reportId = id, reportTitle = res.Report?.Title });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new ApiError(ex.Message));
+            }
+        }).RequireRateLimiting("help");
     }
 
     private static void MapTeam(RouteGroupBuilder org)

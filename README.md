@@ -45,7 +45,7 @@ Most small businesses (shops, clinics, accounting firms, schools, guest houses) 
 
 ## 🏥 The Vaultline portal
 
-A multi-tenant service a practice signs up to. Everything below is in `src/AiItDepartment.Api/Platform` (API) and `web/` (React + shadcn/ui portal at `/app/`).
+A multi-tenant service a practice signs up to. Everything below is in `src/AiItDepartment.Api/Platform` (API) and `web/` (React + shadcn/ui portal at `/app/`). Set `Platform:DemoEnabled` to show a **View the live demo** button that opens a read-only sample practice.
 
 | | What end users get |
 |---|---|
@@ -54,7 +54,8 @@ A multi-tenant service a practice signs up to. Everything below is in `src/AiItD
 | 🌐 | **Scheduled website checks** with history, trend chart and instant alerts when the grade drops or a certificate is near expiry. |
 | 🖥️ | **Office agent** (`aiit agent`): reports network health every 15 minutes, raises an alert when an office goes offline. |
 | 🧹 | **One-click fixes** for non-technical staff (clear the DNS cache, reconnect to the router, unstick the printer queue, correct the clock, quick virus scan, switch to reliable DNS, free up temp space). Fixes that need admin rights go to the practice's IT approver first. **No admin password is ever asked for, shown or stored**: the agent runs elevated fixes under its own service identity, every action is audited, and most can be undone. |
-| 💬 | **Ask IT**: staff ask questions in plain language and get an instant answer or a suggested fix. The same question **3 times in an hour is flagged as suspicious** and alerts the approvers. |
+| 🤖 | **AI assistant**: everyone signed in can ask the AI about the network, a website's security, email safety or what IT they need, and get a plain-language answer and a report. |
+| 💬 | **Ask IT**: staff ask questions in plain language and get an instant AI-written answer (or the standard answer when AI is off) plus a suggested fix. The same question **3 times in an hour is flagged as suspicious** and alerts the approvers. |
 | 🚨 | **Alerts by email and WhatsApp**, with a **Send test alert** button. See [WhatsApp testing](docs/WHATSAPP-TESTING.md). |
 | 📋 | **Audit log** of every sign-in, fix, approval and setting change, visible to approvers. |
 | ✅ | **Data-protection readiness checklist** (Cyber and Data Protection Act) and security checklist, plus a **quarterly report** in HTML or Markdown. |
@@ -64,9 +65,9 @@ A multi-tenant service a practice signs up to. Everything below is in `src/AiItD
 The full requirement list and status is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The corporate colour scheme and UI rules are in [docs/DESIGN.md](docs/DESIGN.md).
 
 <!-- status:start -->
-**Status** (updated automatically on 2026-12-15): 19 of 19 requirements done, 169 automated tests passing.
+**Status** (updated automatically on 2026-12-16): 21 of 21 requirements done, 184 automated tests passing.
 
-Still to come: Taking payments; Windows service installer for the agent; Real WhatsApp alert template; Hosted demo; Sending real email.
+Still to come: Taking payments; Windows service installer for the agent; Real WhatsApp alert template; Sending real email.
 <!-- status:end -->
 
 ## 📸 Screenshots
@@ -205,6 +206,8 @@ export OPENAI_API_KEY=sk-...                     # enables tool-calling mode
 export OPENAI_MODEL=gpt-4o-mini                  # optional (default)
 export OPENAI_BASE_URL=https://api.openai.com/v1 # optional: any OpenAI-compatible server (Ollama, LM Studio, OpenRouter…)
 ```
+
+The same key also powers the portal: an **AI assistant** page for every signed-in person, and **AI-written answers in Ask IT** (password and sign-in questions always keep the fixed, reviewed answer, and fixes, alerts and suspicious-repeat checks stay rule-based, so a crafted message can't change them). Answers that ask for a secret or give raw admin commands are rejected and replaced with the standard answer. See [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md#turning-the-ai-on) for hosted setup.
 
 The header badge in the UI shows which mode is active. If the LLM errors or times out, the agent answers with the rule-based planner and records why in `plannerReason`.
 

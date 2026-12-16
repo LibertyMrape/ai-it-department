@@ -13,6 +13,9 @@ public sealed class PlatformOptions
     public bool AllowSignup { get; set; } = true;
 
     public int TrialDays { get; set; } = 30;
+
+    /// <summary>Show a "View demo" button that signs visitors in to a read-only sample practice.</summary>
+    public bool DemoEnabled { get; set; }
 }
 
 /// <summary>Bound from the "Monitoring" configuration section.</summary>

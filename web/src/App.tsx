@@ -5,6 +5,7 @@ import { Loading } from './components/common'
 import { LoginPage, RegisterPage } from './pages/Auth'
 import { OverviewPage } from './pages/Overview'
 import { HelpPage } from './pages/Help'
+import { AssistantPage } from './pages/Assistant'
 import { FixesPage } from './pages/Fixes'
 import { SitesPage } from './pages/Sites'
 import { OfficesPage } from './pages/Offices'
@@ -27,6 +28,7 @@ function Guarded() {
     <Layout>
       <Routes>
         <Route path="/" element={<OverviewPage />} />
+        <Route path="/assistant" element={<AssistantPage />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/fixes" element={<FixesPage />} />
         <Route path="/settings" element={<SettingsPage />} />

@@ -28,6 +28,8 @@ public sealed record FixRequestBody(Guid OfficeId, string FixId, string? Reason)
 
 public sealed record HelpAskRequest(string Message, Guid? OfficeId);
 
+public sealed record AssistantRequest(string Message);
+
 public sealed record HelpRespondRequest(string? Response, bool Close);
 
 public sealed record TeamAddRequest(string FullName, string Email, OrgRole Role);

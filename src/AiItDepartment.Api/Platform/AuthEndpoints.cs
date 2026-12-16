@@ -95,6 +95,8 @@ public static class AuthEndpoints
             return Results.Ok(new { ok = true });
         });
 
+        auth.MapDemo();
+
         auth.MapPost("/logout", async (HttpContext ctx, SignInManager<ApplicationUser> signIn) =>
         {
             await signIn.SignOutAsync().ConfigureAwait(false);

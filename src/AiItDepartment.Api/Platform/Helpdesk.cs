@@ -60,7 +60,7 @@ public sealed class HelpException(string message) : Exception(message);
 /// someone is probing for help desk weaknesses (for example repeated password reset requests), and the
 /// practice's approvers get an instant alert.
 /// </summary>
-public sealed class HelpdeskService(AppDbContext db, AlertService alerts, AuditLog audit, TimeProvider clock)
+public sealed class HelpdeskService(AppDbContext db, AlertService alerts, AuditLog audit, TimeProvider clock, HelpdeskAi ai)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -81,6 +81,9 @@ public sealed class HelpdeskService(AppDbContext db, AlertService alerts, AuditL
         var threshold = Math.Clamp(org.RepeatThreshold, 2, 50);
         var suspicious = recent + 1 >= threshold;
 
+        // Account and sign-in answers stay on the fixed, reviewed wording: credentials are never left to a model.
+        var aiReply = topic.ApproverOnly ? null : await ai.AnswerAsync(topic, message, org.Name, ct).ConfigureAwait(false);
+
         var request = new HelpRequest
         {
             OrganisationId = user.OrgId,
@@ -89,7 +92,8 @@ public sealed class HelpdeskService(AppDbContext db, AlertService alerts, AuditL
             OfficeId = officeId,
             Topic = topic.Id,
             Message = message,
-            AutoReply = topic.Reply,
+            AutoReply = aiReply ?? topic.Reply,
+            AiAnswered = aiReply is not null,
             SuggestedFixes = string.Join(',', topic.Fixes),
             Status = topic.Fixes.Length > 0 && !topic.ApproverOnly && topic.Id != "virus" ? HelpStatus.Answered : HelpStatus.Open,
             Suspicious = suspicious,

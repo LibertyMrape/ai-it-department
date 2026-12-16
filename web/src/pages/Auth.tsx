@@ -1,8 +1,9 @@
 import { BRAND } from '@/lib/brand'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
-import { post, refreshCsrf } from '@/lib/api'
+import { Bot, MonitorPlay, ShieldCheck } from 'lucide-react'
+import { get, post, refreshCsrf } from '@/lib/api'
+import { Logo } from '@/components/Logo'
 import { useAuth } from '@/lib/auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,13 +16,16 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="grid min-h-full lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-sidebar p-10 text-sidebar-foreground lg:flex">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-accent font-black text-accent-foreground">IT</div>
+          <Logo className="h-10 w-10" />
           <span className="text-lg font-semibold text-white">{BRAND}</span>
         </div>
         <div className="max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight text-white">Your practice's IT and data protection, checked every day.</h2>
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-highlight">
+            <Bot className="h-3.5 w-3.5" /> Your AI IT department
+          </p>
+          <h2 className="text-3xl font-semibold leading-tight text-white">Your practice's IT and data protection, handled by AI and checked every day.</h2>
           <ul className="mt-6 grid gap-3 text-sm">
-            {['Website and email security checked daily', 'Office network watched every 15 minutes', 'Safe one-click fixes, approved by your IT lead', 'Cyber and Data Protection Act readiness, tracked'].map((t) => (
+            {['AI answers staff IT questions in plain language, any time', 'Website and email security checked daily', 'Office network watched every 15 minutes', 'Safe one-click fixes, approved by your IT lead', 'Cyber and Data Protection Act readiness, tracked'].map((t) => (
               <li key={t} className="flex gap-2">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-highlight" /> {t}
               </li>
@@ -30,7 +34,13 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <p className="text-xs text-sidebar-foreground/50">Nobody will ever ask you for your password, including IT.</p>
       </div>
-      <div className="flex items-center justify-center p-6">{children}</div>
+      <div className="flex flex-col items-center justify-center gap-6 p-6">
+        <div className="flex items-center gap-3 lg:hidden">
+          <Logo />
+          <span className="text-lg font-semibold">{BRAND}</span>
+        </div>
+        {children}
+      </div>
     </div>
   )
 }
@@ -42,7 +52,27 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [demo, setDemo] = useState(false)
+  useEffect(() => {
+    get<{ enabled: boolean }>('/api/auth/demo').then((d) => setDemo(d.enabled)).catch(() => setDemo(false))
+  }, [])
   if (me) return <Navigate to="/" replace />
+
+  async function openDemo() {
+    setBusy(true)
+    setError(null)
+    try {
+      await refreshCsrf()
+      await post('/api/auth/demo')
+      await refreshCsrf()
+      await refresh()
+      navigate('/')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -77,8 +107,20 @@ export function LoginPage() {
               <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
             <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-            <p className="text-center text-xs text-muted-foreground">
-              Forgot your password? Ask your practice's IT approver to reset it. New practice? <Link className="text-primary underline" to="/register">Start a free trial</Link>
+            {demo && (
+              <>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
+                </div>
+                <Button type="button" variant="outline" disabled={busy} onClick={openDemo}>
+                  <MonitorPlay /> View the live demo
+                </Button>
+              </>
+            )}
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              Forgot your password? Ask your practice's IT approver to reset it.
+              <br />
+              New practice? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/register">Start a free trial</Link>
             </p>
           </form>
         </CardContent>
@@ -133,7 +175,7 @@ export function RegisterPage() {
               <Input type="password" autoComplete="new-password" required minLength={10} value={form.password} onChange={set('password')} />
             </Field>
             <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create practice account'}</Button>
-            <p className="text-center text-xs text-muted-foreground">Already have an account? <Link className="text-primary underline" to="/login">Sign in</Link></p>
+            <p className="text-center text-xs text-muted-foreground">Already have an account? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/login">Sign in</Link></p>
           </form>
         </CardContent>
       </Card>

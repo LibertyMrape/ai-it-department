@@ -108,6 +108,9 @@ public sealed class Organisation
     public int RepeatThreshold { get; set; } = 3;
 
     public int RepeatWindowMinutes { get; set; } = 60;
+
+    /// <summary>The read-only sample practice behind the "View demo" button.</summary>
+    public bool IsDemo { get; set; }
 }
 
 public sealed class MonitoredSite
@@ -255,6 +258,9 @@ public sealed class HelpRequest
     public string Message { get; set; } = string.Empty;
     public string AutoReply { get; set; } = string.Empty;
     public string SuggestedFixes { get; set; } = string.Empty;
+
+    /// <summary>The first answer was written by the AI model (false: the standard answer for the topic).</summary>
+    public bool AiAnswered { get; set; }
     public HelpStatus Status { get; set; }
 
     /// <summary>Raised the same kind of issue too often in a short time.</summary>

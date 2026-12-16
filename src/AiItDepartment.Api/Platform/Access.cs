@@ -107,6 +107,13 @@ public sealed class OrgUserMiddleware(RequestDelegate next)
             return;
         }
 
+        if (org.IsDemo && !Demo.IsAllowedWrite(context.Request))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new ApiError(Demo.ReadOnlyMessage), context.RequestAborted).ConfigureAwait(false);
+            return;
+        }
+
         var admins = platform.Value.AdminEmails;
         context.Items[OrgUser.ItemKey] = new OrgUser
         {

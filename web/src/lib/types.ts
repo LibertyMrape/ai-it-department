@@ -7,7 +7,8 @@ export interface Me {
   role: Role
   isApprover: boolean
   isPlatformAdmin: boolean
-  organisation: { id: string; name: string; plan: string; status: string; trialEndsAt: string }
+  organisation: { id: string; name: string; plan: string; status: string; trialEndsAt: string; isDemo: boolean }
+  ai: { enabled: boolean; model?: string | null }
 }
 
 export interface Alert { id: string; severity: 'Info' | 'Warning' | 'Critical'; title: string; detail?: string; createdAt: string; resolvedAt?: string; resolvedBy?: string }
@@ -23,7 +24,7 @@ export interface FixJob {
 }
 export interface HelpReq {
   id: string; userName: string; topic: string; topicName: string; message: string; autoReply: string; suggestedFixes: string[]
-  status: 'Open' | 'Answered' | 'Closed'; suspicious: boolean; response?: string; respondedByName?: string; createdAt: string; officeId?: string
+  status: 'Open' | 'Answered' | 'Closed'; suspicious: boolean; aiAnswered: boolean; response?: string; respondedByName?: string; createdAt: string; officeId?: string
 }
 export interface AuditEntry { id: number; actor: string; action: string; detail: string; ip?: string; createdAt: string }
 export interface ChecklistItem { id: string; question: string; weight: number; why: string; fix: string }
