@@ -93,24 +93,26 @@ export function OfficesPage() {
         <div className="grid gap-4 md:grid-cols-2">
           {offices.data?.map((o) => (
             <Card key={o.id}>
-              <CardHeader className="flex-row items-start justify-between">
-                <div>
+              <CardHeader className="flex-row items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1.5">
                   <CardTitle className="flex items-center gap-2"><Monitor className="h-4 w-4" /> {o.name}</CardTitle>
                   <CardDescription>{o.hostname ? `${o.hostname} · ${o.os ?? ''}` : `Key ending …${o.tokenHint}`}</CardDescription>
                 </div>
                 <VerdictBadge verdict={o.lastVerdict} online={o.lastSeenAt ? o.online : undefined} />
               </CardHeader>
-              <CardContent className="grid gap-3 text-sm">
-                <p className="text-muted-foreground">{o.lastSummary ?? 'The agent has not reported yet. Run the install command on an office computer.'}</p>
-                <dl className="grid grid-cols-2 gap-2 text-xs">
-                  <dt className="text-muted-foreground">Last report</dt><dd>{o.lastSeenAt ? ago(o.lastSeenAt) : 'Never'}</dd>
-                  <dt className="text-muted-foreground">Agent version</dt><dd>{o.agentVersion ?? '—'}</dd>
-                  <dt className="text-muted-foreground">Fixes it can run</dt><dd>{o.supportedFixes.length}</dd>
+              <CardContent className="grid gap-4 text-sm">
+                <p className="text-muted-foreground">
+                  {o.lastSummary ?? (o.lastSeenAt ? `The office agent is reporting. Its latest check found the office ${(o.lastVerdict ?? 'checked').toLowerCase()}.` : 'The agent has not reported yet. Run the install command on an office computer.')}
+                </p>
+                <dl className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/30 text-center">
+                  <div className="px-2 py-2.5"><dt className="text-xs text-muted-foreground">Last report</dt><dd className="mt-0.5 font-medium">{o.lastSeenAt ? ago(o.lastSeenAt) : 'Never'}</dd></div>
+                  <div className="px-2 py-2.5"><dt className="text-xs text-muted-foreground">Agent version</dt><dd className="mt-0.5 font-medium">{o.agentVersion ?? '—'}</dd></div>
+                  <div className="px-2 py-2.5"><dt className="text-xs text-muted-foreground">Fixes ready</dt><dd className="mt-0.5 font-medium">{o.supportedFixes.length}</dd></div>
                 </dl>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                   {o.lastCheckId && <Button asChild size="sm" variant="outline"><a href={`/api/org/checks/${o.lastCheckId}/report`} target="_blank" rel="noopener noreferrer">Latest report</a></Button>}
                   <Button size="sm" variant="outline" onClick={() => rotate(o)}><RefreshCw /> New key</Button>
-                  <Button size="sm" variant="ghost" onClick={() => remove(o)}><Trash2 /> Remove</Button>
+                  <Button size="sm" variant="ghost" className="ml-auto text-muted-foreground hover:text-destructive" onClick={() => remove(o)}><Trash2 /> Remove</Button>
                 </div>
               </CardContent>
             </Card>

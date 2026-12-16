@@ -123,7 +123,10 @@ builder.Services.AddHostedService<MonitoringScheduler>();
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.ForwardLimit = 1;
+    // Hosts such as Render pass requests through more than one internal proxy. With no fixed limit the
+    // middleware walks back through X-Forwarded-For only while each hop is a trusted proxy, so the first
+    // untrusted address is the client and a client cannot fake its own address.
+    o.ForwardLimit = builder.Configuration.GetValue<int?>("ForwardedHeaders:ForwardLimit");
     foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
     {
         if (System.Net.IPAddress.TryParse(proxy, out var ip)) o.KnownProxies.Add(ip);

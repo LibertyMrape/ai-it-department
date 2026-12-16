@@ -11,6 +11,8 @@ import { Loading, PageHeader } from '@/components/common'
 interface Plan { tier: string; name: string; monthlyUsd: number; maxSites: number; maxOffices: number; maxUsers: number; whatsAppAlerts: boolean; bestFor: string }
 interface Billing { current: Plan; requested?: string; status: string; trialEndsAt: string; setupFeeUsd: number; plans: Plan[]; note: string }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
 export function BillingPage() {
   const { data, reload } = useApi<Billing>('/api/org/billing')
   if (!data) return <Loading />
@@ -28,7 +30,7 @@ export function BillingPage() {
   return (
     <>
       <PageHeader title="Plan and billing" description={`You are on ${data.current.name}. Status: ${data.status}${data.status === 'Trial' ? `, until ${fmtDate(data.trialEndsAt)}` : ''}.`} />
-      <div className="mb-6 flex gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+      <div className="mb-6 flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
         <Info className="h-5 w-5 shrink-0 text-primary" />
         <p>{data.note} One-off setup: ${data.setupFeeUsd}.</p>
       </div>
@@ -37,19 +39,28 @@ export function BillingPage() {
           const current = p.tier === data.current.tier
           const requested = p.tier === data.requested
           return (
-            <Card key={p.tier} className={current ? 'border-primary ring-1 ring-primary' : undefined}>
+            <Card key={p.tier} className={`flex flex-col ${current ? 'border-primary ring-1 ring-primary' : ''}`}>
               <CardHeader>
-                <CardTitle className="flex items-center justify-between">{p.name} {current && <Badge>Current</Badge>}{requested && <Badge variant="accent">Requested</Badge>}</CardTitle>
-                <CardDescription>{p.bestFor}</CardDescription>
+                <div className="flex h-6 items-center justify-between gap-2">
+                  <CardTitle>{p.name}</CardTitle>
+                  {current ? <Badge>Current plan</Badge> : requested ? <Badge variant="accent">Requested</Badge> : null}
+                </div>
+                <CardDescription className="min-h-10">{p.bestFor}</CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4">
-                <p><span className="text-3xl font-semibold">${p.monthlyUsd}</span><span className="text-sm text-muted-foreground"> / month</span></p>
-                <ul className="grid gap-2 text-sm">
-                  {[`${p.maxSites} website(s)`, `${p.maxOffices} office agent(s)`, `${p.maxUsers} staff accounts`, p.whatsAppAlerts ? 'WhatsApp alerts' : 'Email alerts', 'Quarterly report'].map((f) => (
-                    <li key={f} className="flex gap-2"><Check className="h-4 w-4 text-success" /> {f}</li>
+              <CardContent className="flex flex-1 flex-col gap-5">
+                <p className="flex items-baseline gap-1"><span className="text-4xl font-semibold tracking-tight tabular-nums">${p.monthlyUsd}</span><span className="text-sm text-muted-foreground">per month</span></p>
+                <ul className="grid gap-2.5 border-t border-border pt-5 text-sm">
+                  {[plural(p.maxSites, 'website'), plural(p.maxOffices, 'office agent'), plural(p.maxUsers, 'staff account'), p.whatsAppAlerts ? 'Email and WhatsApp alerts' : 'Email alerts', 'AI assistant and AI help desk', 'Quarterly report'].map((f) => (
+                    <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-success" /> {f}</li>
                   ))}
                 </ul>
-                {!current && <Button variant={requested ? 'outline' : 'default'} disabled={requested} onClick={() => request(p.tier)}>{requested ? 'Requested' : `Ask for ${p.name}`}</Button>}
+                <div className="mt-auto pt-2">
+                  {current ? (
+                    <Button className="w-full" variant="outline" disabled>Your current plan</Button>
+                  ) : (
+                    <Button className="w-full" variant={requested ? 'outline' : 'default'} disabled={requested} onClick={() => request(p.tier)}>{requested ? 'Requested' : `Ask for ${p.name}`}</Button>
+                  )}
+                </div>
               </CardContent>
             </Card>
           )

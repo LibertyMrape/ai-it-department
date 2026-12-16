@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth'
 import { fmtDate } from '@/lib/utils'
 import type { Role } from '@/lib/types'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, NativeSelect } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -93,7 +93,11 @@ export function TeamPage() {
         </Card>
       )}
       <Card>
-        <CardContent className="pt-5">
+        <CardHeader>
+          <CardTitle>People</CardTitle>
+          <CardDescription>{team.data ? `${team.data.length} ${team.data.length === 1 ? 'person has' : 'people have'} access to this practice.` : 'Everyone with access to this practice.'}</CardDescription>
+        </CardHeader>
+        <CardContent>
           {team.loading && !team.data ? <Loading /> : (
             <Table>
               <THead><TR><TH>Name</TH><TH>Role</TH><TH>Added</TH><TH /></TR></THead>

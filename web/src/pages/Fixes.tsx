@@ -46,7 +46,9 @@ export function FixesPage() {
   }
 
   const pending = (jobs.data ?? []).filter((j) => j.status === 'AwaitingApproval')
-  const available = (catalogue.data ?? []).filter((f) => !office || office.supportedFixes.length === 0 || office.supportedFixes.includes(f.id))
+  // Until an office agent reports what its computer supports, show each fix once (some have a variant per operating system).
+  const available = (catalogue.data ?? []).filter((f, i, all) =>
+    office && office.supportedFixes.length > 0 ? office.supportedFixes.includes(f.id) : all.findIndex((x) => x.title === f.title) === i)
 
   return (
     <>
@@ -100,23 +102,31 @@ export function FixesPage() {
                 </NativeSelect>
                 <Input placeholder="What's happening? (optional)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {available.map((f) => {
                   const suggested = office?.suggestedFixes.includes(f.id)
                   return (
-                    <div key={f.id} className={`flex flex-col gap-2 rounded-lg border p-4 ${suggested ? 'border-accent bg-accent/5' : 'border-border'}`}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium">{f.title}</p>
-                        {suggested && <Badge variant="accent">Suggested</Badge>}
-                        {f.needsApproval ? <Badge variant="warning"><ShieldCheck className="h-3 w-3" /> Needs approval</Badge> : <Badge variant="success">Safe to run</Badge>}
-                        {f.reversible && <Badge variant="outline"><RotateCcw className="h-3 w-3" /> Can undo</Badge>}
+                    <div key={f.id} className={`flex flex-col rounded-lg border bg-card ${suggested ? 'border-accent ring-1 ring-accent/30' : 'border-border'}`}>
+                      <div className="flex flex-1 flex-col gap-3 p-4">
+                        <div className="space-y-2">
+                          <p className="font-semibold leading-snug text-foreground">{f.title}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {suggested && <Badge variant="accent">Suggested</Badge>}
+                            {f.needsApproval ? <Badge variant="warning"><ShieldCheck className="h-3 w-3" /> Needs approval</Badge> : <Badge variant="success">Safe to run</Badge>}
+                            {f.reversible && <Badge variant="outline"><RotateCcw className="h-3 w-3" /> Can undo</Badge>}
+                          </div>
+                        </div>
+                        <dl className="grid gap-2 text-sm">
+                          <div><dt className="font-medium text-foreground">When to use it</dt><dd className="text-muted-foreground">{f.problem}</dd></div>
+                          <div><dt className="font-medium text-foreground">What it does</dt><dd className="text-muted-foreground">{f.whatItDoes}</dd></div>
+                        </dl>
+                        {f.rebootRequired && <p className="text-xs text-warning">May need a restart afterwards.</p>}
                       </div>
-                      <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">Fixes:</span> {f.problem}</p>
-                      <p className="text-sm text-muted-foreground"><span className="font-medium text-foreground">What it does:</span> {f.whatItDoes}</p>
-                      {f.rebootRequired && <p className="text-xs text-warning">May need a restart afterwards.</p>}
-                      <Button size="sm" className="mt-auto w-fit" variant={f.needsApproval && !approver ? 'outline' : 'default'} onClick={() => request(f)}>
-                        {f.needsApproval && !approver ? 'Ask for approval' : 'Run fix'}
-                      </Button>
+                      <div className="flex items-center justify-end border-t border-border px-4 py-3">
+                        <Button size="sm" variant={f.needsApproval && !approver ? 'outline' : 'default'} onClick={() => request(f)}>
+                          {f.needsApproval && !approver ? 'Ask for approval' : 'Run fix'}
+                        </Button>
+                      </div>
                     </div>
                   )
                 })}

@@ -19,6 +19,9 @@ public static class Demo
     public static readonly TimeSpan RebuildAfter = TimeSpan.FromHours(6);
 
     /// <summary>Changes a demo visitor may make: asking for help is the point of the demo.</summary>
+    // The demo offices run Windows, so they offer the Windows fixes only, as a real agent would report.
+    private static readonly string WindowsFixes = string.Join(',', FixCatalogue.All.Where(f => f.Platforms.HasFlag(FixPlatforms.Windows)).Select(f => f.Id));
+
     private static readonly string[] AllowedWrites = ["/api/org/help", "/api/org/assistant"];
 
     public const string ReadOnlyMessage = "This is a read-only demo. Create your own free account to make changes.";
@@ -72,7 +75,13 @@ public static class Demo
         {
             // Keep the sample office agents looking alive.
             await db.Offices.Where(o => o.OrganisationId == org.Id && o.LastVerdict != "Unreachable")
-                .ExecuteUpdateAsync(s => s.SetProperty(o => o.LastSeenAt, now.AddMinutes(-4)), ct).ConfigureAwait(false);
+                .ExecuteUpdateAsync(s => s.SetProperty(o => o.LastSeenAt, now.AddMinutes(-4)).SetProperty(o => o.SupportedFixes, WindowsFixes), ct).ConfigureAwait(false);
+            if (!await db.CheckRuns.AnyAsync(r => r.OrganisationId == org.Id && r.Kind == CheckKind.OfficeNetwork, ct).ConfigureAwait(false))
+            {
+                var offices = await db.Offices.Where(o => o.OrganisationId == org.Id).ToArrayAsync(ct).ConfigureAwait(false);
+                AddOfficeRuns(db, org.Id, offices, now);
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            }
         }
 
         return user!;
@@ -89,6 +98,30 @@ public static class Demo
         await db.Sites.Where(x => x.OrganisationId == orgId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Offices.Where(x => x.OrganisationId == orgId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await db.Organisations.Where(x => x.Id == orgId).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Sample office agent readings, so the Offices page and the AI assistant have something to show.</summary>
+    private static void AddOfficeRuns(AppDbContext db, Guid orgId, IEnumerable<Office> offices, DateTime now)
+    {
+        foreach (var o in offices)
+        {
+            var slow = o.LastVerdict == "Degraded";
+            db.CheckRuns.Add(new CheckRun
+            {
+                OrganisationId = orgId,
+                Kind = CheckKind.OfficeNetwork,
+                Subject = o.Name,
+                OfficeId = o.Id,
+                Verdict = o.LastVerdict,
+                DownloadMbps = slow ? 3.1 : 18.4,
+                Score = slow ? 60 : 100,
+                Summary = slow
+                    ? "Download is well below the 10 Mbps paid for and Wi-Fi signal at the nurse station is weak; the router answers in 4 ms, so the slowdown is on the line or Wi-Fi."
+                    : "Connection is healthy: wired, 18 ms to the internet, no packet loss.",
+                Source = "agent",
+                CreatedAt = now.AddMinutes(slow ? -6 : -4),
+            });
+        }
     }
 
     private static Organisation Seed(AppDbContext db, DateTime now)
@@ -121,9 +154,13 @@ public static class Demo
             db.CheckRuns.Add(new CheckRun { OrganisationId = org.Id, Kind = CheckKind.WebsiteSecurity, Subject = "example.com", SiteId = sites[0].Id, Score = Math.Round(68 + (29 - d) * 0.45 + wobble, 1), Grade = "B", Summary = "Daily website check", Source = "scheduled", CreatedAt = now.AddDays(-d).AddHours(-3) });
         }
 
-        db.Offices.AddRange(
-            new Office { OrganisationId = org.Id, Name = "Main clinic, Avondale", TokenHash = "demo-" + Guid.NewGuid().ToString("N"), TokenHint = "demo", ExpectedDownMbps = 20, LastSeenAt = now.AddMinutes(-4), LastVerdict = "Healthy", Hostname = "RECEPTION-PC", Os = "Microsoft Windows 11 Pro", AgentVersion = "1.0.0", SupportedFixes = string.Join(',', FixCatalogue.All.Select(f => f.Id)), CreatedAt = now.AddDays(-60) },
-            new Office { OrganisationId = org.Id, Name = "Borrowdale branch", TokenHash = "demo-" + Guid.NewGuid().ToString("N"), TokenHint = "demo", ExpectedDownMbps = 10, LastSeenAt = now.AddMinutes(-6), LastVerdict = "Degraded", Hostname = "NURSE-STATION", Os = "Microsoft Windows 10 Pro", AgentVersion = "1.0.0", SupportedFixes = string.Join(',', FixCatalogue.All.Select(f => f.Id)), CreatedAt = now.AddDays(-30) });
+        var offices = new[]
+        {
+            new Office { OrganisationId = org.Id, Name = "Main clinic, Avondale", TokenHash = "demo-" + Guid.NewGuid().ToString("N"), TokenHint = "demo", ExpectedDownMbps = 20, LastSeenAt = now.AddMinutes(-4), LastVerdict = "Healthy", Hostname = "RECEPTION-PC", Os = "Microsoft Windows 11 Pro", AgentVersion = "1.0.0", SupportedFixes = WindowsFixes, CreatedAt = now.AddDays(-60) },
+            new Office { OrganisationId = org.Id, Name = "Borrowdale branch", TokenHash = "demo-" + Guid.NewGuid().ToString("N"), TokenHint = "demo", ExpectedDownMbps = 10, LastSeenAt = now.AddMinutes(-6), LastVerdict = "Degraded", Hostname = "NURSE-STATION", Os = "Microsoft Windows 10 Pro", AgentVersion = "1.0.0", SupportedFixes = WindowsFixes, CreatedAt = now.AddDays(-30) },
+        };
+        db.Offices.AddRange(offices);
+        AddOfficeRuns(db, org.Id, offices, now);
 
         db.Alerts.AddRange(
             new Alert { OrganisationId = org.Id, Severity = AlertSeverity.Warning, Key = "demo:ssl", Title = "Website certificate expires in 12 days", Detail = "bookings.example.org: renew the HTTPS certificate before it expires.", CreatedAt = now.AddHours(-5) },

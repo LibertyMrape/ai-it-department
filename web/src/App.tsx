@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { Layout } from './components/Layout'
 import { Loading } from './components/common'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { LoginPage, RegisterPage } from './pages/Auth'
 import { OverviewPage } from './pages/Overview'
 import { HelpPage } from './pages/Help'
@@ -49,12 +50,14 @@ function Guarded() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/*" element={<Guarded />} />
-      </Routes>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/*" element={<Guarded />} />
+        </Routes>
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }

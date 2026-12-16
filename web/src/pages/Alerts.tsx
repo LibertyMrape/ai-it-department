@@ -7,9 +7,10 @@ import { useAuth } from '@/lib/auth'
 import { ago, fmtDate } from '@/lib/utils'
 import type { Alert } from '@/lib/types'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Empty, ErrorNote, Loading, PageHeader, SeverityBadge } from '@/components/common'
+import { Empty, ErrorNote, Loading, PageHeader, SeverityBadge, SeverityIcon } from '@/components/common'
 
 export function AlertsPage() {
   const { me } = useAuth()
@@ -37,25 +38,29 @@ export function AlertsPage() {
       </Tabs>
       <ErrorNote error={alerts.error} />
       {alerts.loading && !alerts.data ? <Loading /> : alerts.data?.length === 0 ? <Empty>No alerts here.</Empty> : (
-        <div className="grid gap-3">
-          {alerts.data?.map((a) => (
-            <Card key={a.id} className={a.severity === 'Critical' && !a.resolvedAt ? 'border-destructive/40' : undefined}>
-              <CardContent className="flex flex-wrap items-start gap-3 p-4">
-                <SeverityBadge severity={a.severity} />
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-border">
+            {alerts.data?.map((a) => (
+              <li key={a.id} className={`flex items-start gap-4 px-5 py-4 ${a.severity === 'Critical' && !a.resolvedAt ? 'bg-destructive/5' : ''}`}>
+                <SeverityIcon severity={a.severity} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{a.title}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium text-foreground">{a.title}</p>
+                    <SeverityBadge severity={a.severity} />
+                    {a.resolvedAt && <Badge variant="outline">Resolved</Badge>}
+                  </div>
                   {a.detail && <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{a.detail}</p>}
-                  <p className="mt-1 text-xs text-muted-foreground" title={fmtDate(a.createdAt)}>
+                  <p className="mt-1.5 text-xs text-muted-foreground" title={fmtDate(a.createdAt)}>
                     {ago(a.createdAt)}{a.resolvedAt ? ` · resolved by ${a.resolvedBy ?? 'the system'} ${ago(a.resolvedAt)}` : ''}
                   </p>
                 </div>
                 {!a.resolvedAt && me?.isApprover && (
-                  <Button size="sm" variant="outline" onClick={() => resolve(a)}><CheckCircle2 /> Resolve</Button>
+                  <Button size="sm" variant="outline" className="shrink-0" onClick={() => resolve(a)}><CheckCircle2 /> Resolve</Button>
                 )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </>
   )

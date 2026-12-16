@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { roleName } from './common'
 import { Logo } from './Logo'
+import { ErrorBoundary } from './ErrorBoundary'
 
 interface NavItem { to: string; label: string; icon: typeof Bell; show: boolean; tag?: string }
 
@@ -167,7 +168,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         )}
         <main className="flex-1 overflow-y-auto px-4 py-8 sm:px-8">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+          <div className="mx-auto w-full max-w-6xl"><ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary></div>
         </main>
       </div>
     </div>

@@ -112,7 +112,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" description="Your practice details, where alerts go, who can sign in from where, and your own password." />
       <div className="grid gap-6">
         {owner && (loading && !p ? <Loading /> : p ? (
           <form onSubmit={save} className="grid gap-6">

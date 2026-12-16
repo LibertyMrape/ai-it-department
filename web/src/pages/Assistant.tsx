@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowUp, Bot, FileText, Globe, Network, ShieldCheck, Sparkles, User } from 'lucide-react'
+import { ArrowUp, Bot, FileText, Globe, Info, Network, ShieldCheck, Sparkles, User } from 'lucide-react'
 import { post } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { cn } from '@/lib/utils'
@@ -29,38 +29,74 @@ const starters = [
   { icon: Sparkles, text: 'What IT does a 12-person clinic need?' },
 ]
 
-/** Light formatting for model answers: paragraphs, bullet and numbered lists, and **bold**. */
+/** Light formatting for answers: paragraphs, bullet and numbered lists, simple tables and **bold**. */
 function Rich({ text }: { text: string }) {
   const bold = (line: string): ReactNode[] =>
     line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-      part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>,
+      part.startsWith('**') && part.endsWith('**') ? <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>,
     )
+  const cells = (line: string) => line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
   const blocks: ReactNode[] = []
   let list: { ordered: boolean; items: string[] } | null = null
-  const flush = () => {
+  let table: string[][] = []
+  const flushList = () => {
     if (!list) return
     const items = list.items.map((it, i) => <li key={i}>{bold(it)}</li>)
     blocks.push(list.ordered ? <ol key={blocks.length} className="ml-5 list-decimal space-y-1">{items}</ol> : <ul key={blocks.length} className="ml-5 list-disc space-y-1">{items}</ul>)
     list = null
   }
-  for (const raw of text.split('\n')) {
+  const flushTable = () => {
+    if (table.length === 0) return
+    const [head, ...rows] = table
+    blocks.push(
+      <div key={blocks.length} className="overflow-x-auto rounded-lg border border-border">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>{head.map((h, i) => <th key={i} className="px-3 py-2 font-medium">{bold(h)}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-3 py-2 tabular-nums">{bold(c)}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>,
+    )
+    table = []
+  }
+  for (const raw of String(text ?? '').split('\n')) {
     const line = raw.trim()
+    if (line.startsWith('|')) {
+      flushList()
+      if (!/^\|?[\s:|-]+\|?$/.test(line)) table.push(cells(line))
+      continue
+    }
+    flushTable()
     const bullet = /^[-*•]\s+(.*)$/.exec(line)
     const num = /^\d+[.)]\s+(.*)$/.exec(line)
     if (bullet || num) {
       const ordered = !!num
       if (!list || list.ordered !== ordered) {
-        flush()
+        flushList()
         list = { ordered, items: [] }
       }
       list.items.push((bullet ?? num)![1])
       continue
     }
-    flush()
-    if (line.replace(/^#+\s*/, '')) blocks.push(<p key={blocks.length}>{bold(line.replace(/^#+\s*/, ''))}</p>)
+    flushList()
+    const plain = line.replace(/^#+\s*/, '')
+    if (plain) blocks.push(<p key={blocks.length}>{bold(plain)}</p>)
   }
-  flush()
-  return <div className="grid gap-2">{blocks}</div>
+  flushList()
+  flushTable()
+  return <div className="grid gap-2.5">{blocks}</div>
+}
+
+const toolNames: Record<string, string> = {
+  run_network_diagnostics: 'network test',
+  office_agent_reports: 'office agent readings',
+  check_domain_security: 'website security check',
+  size_connectivity_and_cloud: 'bandwidth sizing',
+  score_security_checklist: 'security checklist',
+  list_plans: 'plan catalogue',
 }
 
 export function AssistantPage() {
@@ -81,7 +117,13 @@ export function AssistantPage() {
     setBusy(true)
     try {
       const r = await post<AssistantReply>('/api/org/assistant', { message })
-      setTurns((t) => [...t, { role: 'assistant', text: r.reply, tools: r.toolsUsed, reportId: r.reportId, reportTitle: r.reportTitle }])
+      const reply = r && typeof r === 'object' && typeof r.reply === 'string' && r.reply.trim() ? r.reply : null
+      setTurns((t) => [
+        ...t,
+        reply
+          ? { role: 'assistant', text: reply, tools: Array.isArray(r.toolsUsed) ? r.toolsUsed.map(String) : [], reportId: r.reportId ?? null, reportTitle: r.reportTitle ?? null }
+          : { role: 'assistant', text: 'I could not get an answer just now. Please try again in a moment.', error: true },
+      ])
     } catch (e) {
       setTurns((t) => [...t, { role: 'assistant', text: (e as Error).message, error: true }])
     } finally {
@@ -119,13 +161,13 @@ export function AssistantPage() {
         }
       />
 
-      {!aiOn && (
-        <div className="mb-4 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-foreground">
-          The AI model is not switched on for this site yet, so answers come from {BRAND}'s built-in rules. The site owner turns AI on by adding an AI provider key in the server settings.
-        </div>
-      )}
-
-      <Card className="flex h-[calc(100vh-15rem)] min-h-[28rem] flex-col overflow-hidden">
+      <Card className="flex h-[calc(100dvh-14rem)] min-h-[26rem] flex-col overflow-hidden">
+        {!aiOn && (
+          <div className="flex items-start gap-2 border-b border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground sm:px-6">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>Basic mode: answers come from {BRAND}'s built-in rules until the site owner adds an AI provider key in the server settings.</span>
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           {turns.length === 0 ? (
             <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center text-center">
@@ -173,7 +215,7 @@ export function AssistantPage() {
                       </a>
                     )}
                     {t.tools && t.tools.length > 0 && (
-                      <p className="mt-2 text-[11px] text-muted-foreground">Checked with: {t.tools.join(', ')}</p>
+                      <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">Checked with: {t.tools.map((x) => toolNames[x] ?? x.replace(/_/g, ' ')).join(', ')}</p>
                     )}
                   </div>
                 </div>

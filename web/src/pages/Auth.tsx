@@ -53,6 +53,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [demo, setDemo] = useState(false)
+  const [opening, setOpening] = useState(false)
   useEffect(() => {
     get<{ enabled: boolean }>('/api/auth/demo').then((d) => setDemo(d.enabled)).catch(() => setDemo(false))
   }, [])
@@ -60,6 +61,7 @@ export function LoginPage() {
 
   async function openDemo() {
     setBusy(true)
+    setOpening(true)
     setError(null)
     try {
       await refreshCsrf()
@@ -71,6 +73,7 @@ export function LoginPage() {
       setError((err as Error).message)
     } finally {
       setBusy(false)
+      setOpening(false)
     }
   }
 
@@ -106,14 +109,14 @@ export function LoginPage() {
             <Field label="Password">
               <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <Button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+            <Button type="submit" disabled={busy}>{busy && !opening ? 'Signing in…' : 'Sign in'}</Button>
             {demo && (
               <>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
                 </div>
                 <Button type="button" variant="outline" disabled={busy} onClick={openDemo}>
-                  <MonitorPlay /> View the live demo
+                  <MonitorPlay /> {opening ? 'Opening the demo…' : 'View the live demo'}
                 </Button>
               </>
             )}

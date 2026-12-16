@@ -1,12 +1,12 @@
 import { Fragment, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { ExternalLink, Play, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, ExternalLink, Play, Plus, Trash2 } from 'lucide-react'
 import { del, post } from '@/lib/api'
 import { useApi } from '@/lib/hooks'
 import { ago } from '@/lib/utils'
 import type { Site } from '@/lib/types'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, NativeSelect } from '@/components/ui/input'
 import { Table, TBody, TD, TH, THead, TR } from '@/components/ui/table'
 import { Empty, ErrorNote, GradeBadge, Loading, PageHeader } from '@/components/common'
@@ -79,7 +79,11 @@ export function SitesPage() {
     <>
       <PageHeader title="Websites and email" description="We check HTTPS, the certificate, security headers and email spoofing protection (SPF, DKIM, DMARC) on a schedule and alert you when something slips." />
       <Card className="mb-6">
-        <CardContent className="p-5">
+        <CardHeader>
+          <CardTitle>Add a website</CardTitle>
+          <CardDescription>Enter the address your patients use. The first check runs straight away.</CardDescription>
+        </CardHeader>
+        <CardContent>
           <ErrorNote error={error} />
           <form onSubmit={add} className="flex flex-wrap gap-3">
             <Input className="min-w-60 flex-1" required placeholder="yourpractice.co.zw" value={domain} onChange={(e) => setDomain(e.target.value)} />
@@ -101,11 +105,13 @@ export function SitesPage() {
                 {sites.data?.map((s) => (
                   <Fragment key={s.id}>
                     <TR>
-                      <TD><button className="font-medium hover:underline" onClick={() => setOpen(open === s.id ? null : s.id)}>{s.domain}</button></TD>
+                      <TD><button className="inline-flex items-center gap-1.5 font-medium hover:text-primary" onClick={() => setOpen(open === s.id ? null : s.id)} aria-expanded={open === s.id}>
+                          <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform ${open === s.id ? 'rotate-90' : ''}`} />{s.domain}
+                        </button></TD>
                       <TD><GradeBadge grade={s.lastGrade} /> {s.lastScore != null && <span className="ml-1 text-xs text-muted-foreground">{s.lastScore}/100</span>}</TD>
                       <TD className="text-muted-foreground">{s.lastScanAt ? ago(s.lastScanAt) : 'Never'}</TD>
                       <TD className="text-muted-foreground">{s.frequency}</TD>
-                      <TD className="text-right">
+                      <TD className="whitespace-nowrap text-right">
                         <Button size="sm" variant="outline" disabled={busy === s.id} onClick={() => scan(s)}><Play /> {busy === s.id ? 'Checking…' : 'Check now'}</Button>
                         <Button size="icon" variant="ghost" onClick={() => remove(s)} aria-label={`Remove ${s.domain}`}><Trash2 /></Button>
                       </TD>

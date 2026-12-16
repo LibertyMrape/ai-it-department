@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Badge } from './ui/badge'
 import { Card, CardContent } from './ui/card'
 import { cn } from '@/lib/utils'
-import { Loader2, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Info, Loader2, OctagonAlert, type LucideIcon } from 'lucide-react'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
@@ -65,6 +65,22 @@ export function Stat({ label, value, hint, tone, icon: Icon }: { label: string; 
 export function SeverityBadge({ severity }: { severity: string }) {
   const v = severity === 'Critical' ? 'destructive' : severity === 'Warning' ? 'warning' : 'secondary'
   return <Badge variant={v}>{severity}</Badge>
+}
+
+/** A fixed-size severity marker, so titles beside it always line up. */
+export function SeverityIcon({ severity }: { severity: string }) {
+  const Icon = severity === 'Critical' ? OctagonAlert : severity === 'Warning' ? AlertTriangle : Info
+  return (
+    <div
+      className={cn(
+        'grid h-9 w-9 shrink-0 place-items-center rounded-lg',
+        severity === 'Critical' ? 'bg-destructive/10 text-destructive' : severity === 'Warning' ? 'bg-warning/10 text-warning' : 'bg-secondary text-primary',
+      )}
+      aria-hidden
+    >
+      <Icon className="h-4 w-4" />
+    </div>
+  )
 }
 
 export function GradeBadge({ grade }: { grade?: string | null }) {

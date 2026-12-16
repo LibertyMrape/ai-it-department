@@ -558,13 +558,15 @@ public static class OrgEndpoints
         // The AI assistant: the same agent as the public chat page, for signed-in staff.
         org.MapGet("/assistant/status", (LlmHolder llm) => Results.Ok(new { enabled = llm.Enabled, model = llm.Model }));
 
-        org.MapPost("/assistant", async (AssistantRequest req, OrgUser u, AiItDepartment.Core.Agent.ItAgent agent, ReportStore store, AuditLog audit, CancellationToken ct) =>
+        org.MapPost("/assistant", async (AssistantRequest req, OrgUser u, AiItDepartment.Core.Agent.ItAgent agent, ReportStore store, AuditLog audit, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
             var message = (req.Message ?? string.Empty).Trim();
             if (message.Length is < 1 or > 2000) return Results.BadRequest(new ApiError("Message must be 1 to 2000 characters."));
             try
             {
-                var res = await agent.HandleAsync(message, ct).ConfigureAwait(false);
+                // The portal runs on a hosted server, so network questions are answered from the office agents' reports.
+                var options = new AiItDepartment.Core.Agent.AgentOptions(AllowLocalNetworkTest: false, OfficeContext: await OfficeContextAsync(db, u.OrgId, clock, ct).ConfigureAwait(false));
+                var res = await agent.HandleAsync(message, options, ct).ConfigureAwait(false);
                 var id = res.Report is null ? null : store.Add(res.Report);
                 await audit.WriteAsync(u.OrgId, "assistant.asked", res.Intent?.ToString() ?? "question", u.Id, u.Name, ct).ConfigureAwait(false);
                 return Results.Ok(new { res.Reply, res.Mode, res.ToolsUsed, reportId = id, reportTitle = res.Report?.Title });
@@ -574,6 +576,33 @@ public static class OrgEndpoints
                 return Results.BadRequest(new ApiError(ex.Message));
             }
         }).RequireRateLimiting("help");
+    }
+
+    /// <summary>One line per office: its latest agent verdict, speed and summary, for the AI assistant.</summary>
+    private static async Task<string?> OfficeContextAsync(AppDbContext db, Guid orgId, TimeProvider clock, CancellationToken ct)
+    {
+        var offices = await db.Offices.AsNoTracking().Where(o => o.OrganisationId == orgId && o.RevokedAt == null).OrderBy(o => o.Name).Take(10).ToListAsync(ct).ConfigureAwait(false);
+        if (offices.Count == 0) return null;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var lines = new List<string>();
+        foreach (var o in offices)
+        {
+            if (o.LastSeenAt is not { } seen)
+            {
+                lines.Add($"- {o.Name}: the office agent has not reported yet.");
+                continue;
+            }
+
+            var last = await db.CheckRuns.AsNoTracking().Where(r => r.OfficeId == o.Id).OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            var minutes = Math.Max(0, (int)(now - seen).TotalMinutes);
+            var when = minutes < 1 ? "just now" : minutes < 120 ? $"{minutes} min ago" : $"{minutes / 60} h ago";
+            var speed = last?.DownloadMbps is { } mbps ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $", {mbps:0.#} Mbps download") : string.Empty;
+            var paid = o.ExpectedDownMbps is { } exp ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $" (pays for {exp:0.#} Mbps)") : string.Empty;
+            var summary = string.IsNullOrWhiteSpace(last?.Summary) ? string.Empty : $". {last!.Summary.Trim()}";
+            lines.Add($"- **{o.Name}**: {o.LastVerdict ?? "unknown"} {when}{speed}{paid}{summary}");
+        }
+
+        return string.Join('\n', lines);
     }
 
     private static void MapTeam(RouteGroupBuilder org)
