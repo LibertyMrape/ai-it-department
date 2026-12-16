@@ -7,6 +7,18 @@ namespace AiItDepartment.Core.Security;
 public interface IHostGuard
 {
     Task<bool> IsAllowedAsync(string host, CancellationToken ct = default);
+
+    /// <summary>Like <see cref="IsAllowedAsync"/>, but says whether a refused host is private or simply not found.</summary>
+    async Task<HostCheck> CheckAsync(string host, CancellationToken ct = default) =>
+        await IsAllowedAsync(host, ct).ConfigureAwait(false) ? HostCheck.Allowed : HostCheck.NotPublic;
+}
+
+/// <summary>The result of checking a host before probing it.</summary>
+public enum HostCheck
+{
+    Allowed,
+    NotPublic,
+    NotFound,
 }
 
 /// <summary>
@@ -15,9 +27,12 @@ public interface IHostGuard
 /// </summary>
 public sealed class PublicHostGuard : IHostGuard
 {
-    public async Task<bool> IsAllowedAsync(string host, CancellationToken ct = default)
+    public async Task<bool> IsAllowedAsync(string host, CancellationToken ct = default) =>
+        await CheckAsync(host, ct).ConfigureAwait(false) == HostCheck.Allowed;
+
+    public async Task<HostCheck> CheckAsync(string host, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(host)) return false;
+        if (string.IsNullOrWhiteSpace(host)) return HostCheck.NotFound;
         IPAddress[] addresses;
         try
         {
@@ -25,10 +40,11 @@ public sealed class PublicHostGuard : IHostGuard
         }
         catch (SocketException)
         {
-            return false;
+            return HostCheck.NotFound;
         }
 
-        return addresses.Length > 0 && addresses.All(IsPublic);
+        if (addresses.Length == 0) return HostCheck.NotFound;
+        return addresses.All(IsPublic) ? HostCheck.Allowed : HostCheck.NotPublic;
     }
 
     public static bool IsPublic(IPAddress address)

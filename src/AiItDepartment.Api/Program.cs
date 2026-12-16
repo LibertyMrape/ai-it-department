@@ -229,7 +229,7 @@ api.MapPost("/chat", async Task<Results<Ok<ChatResponse>, BadRequest<ApiError>>>
     }
     catch (ArgumentException ex)
     {
-        return TypedResults.BadRequest(new ApiError(ex.Message));
+        return TypedResults.BadRequest(new ApiError(ex.UserMessage()));
     }
 }).RequireRateLimiting("probes");
 

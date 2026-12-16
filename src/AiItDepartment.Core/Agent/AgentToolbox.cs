@@ -101,6 +101,18 @@ public sealed class AgentToolbox(
 
     public async Task<ToolResult> CheckSecurityAsync(string domain, bool scanPorts, bool ownershipConfirmed, CancellationToken ct = default)
     {
+        try
+        {
+            return await CheckSecurityCoreAsync(domain, scanPorts, ownershipConfirmed, ct).ConfigureAwait(false);
+        }
+        catch (ArgumentException ex)
+        {
+            return new ToolResult(SecurityTool, $"🔐 **{domain}**\n\n{ex.UserMessage()}", null);
+        }
+    }
+
+    private async Task<ToolResult> CheckSecurityCoreAsync(string domain, bool scanPorts, bool ownershipConfirmed, CancellationToken ct)
+    {
         if (scanPorts && !ownershipConfirmed)
         {
             var warn = $"⚠️ {SecurityScanService.ConsentWarning}\n\nI'll run the passive checks (HTTPS, headers, SPF/DMARC) now. " +

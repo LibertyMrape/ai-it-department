@@ -232,6 +232,34 @@ public class SecurityScanServiceTests
     [Fact]
     public async Task InvalidDomain_Throws() =>
         await Assert.ThrowsAsync<ArgumentException>(() => new SecurityScanService(new FakeSecurityProbe(), Clock).ScanAsync("not a domain"));
+
+    [Theory]
+    [InlineData(HostCheck.NotFound, SecurityScanService.NotFoundMessage)]
+    [InlineData(HostCheck.NotPublic, SecurityScanService.NotPublicMessage)]
+    public async Task RefusedHost_GivesAPlainMessage(HostCheck check, string expected)
+    {
+        var svc = new SecurityScanService(new FakeSecurityProbe(), Clock, new FixedHostGuard(check));
+        var ex = await Assert.ThrowsAsync<ArgumentException>(() => svc.ScanAsync("example.co.zw"));
+        Assert.Equal(expected, ex.UserMessage());
+    }
+
+    [Fact]
+    public async Task Assistant_AnswersAnUnknownDomainInsteadOfFailing()
+    {
+        var svc = new SecurityScanService(new FakeSecurityProbe(), Clock, new FixedHostGuard(HostCheck.NotFound));
+        var toolbox = new AiItDepartment.Core.Agent.AgentToolbox(_ => throw new InvalidOperationException(), new AiItDepartment.Core.Network.DiagnosticsOptions(),
+            svc, new AiItDepartment.Core.Sizing.PlanSelector(TestData.Catalogue()));
+        var r = await toolbox.CheckSecurityAsync("nosuchclinic.co.zw", false, false);
+        Assert.Contains(SecurityScanService.NotFoundMessage, r.ChatText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Parameter", r.ChatText, StringComparison.Ordinal);
+        Assert.Null(r.Report);
+    }
+
+    private sealed class FixedHostGuard(HostCheck result) : IHostGuard
+    {
+        public Task<bool> IsAllowedAsync(string host, CancellationToken ct = default) => Task.FromResult(result == HostCheck.Allowed);
+        public Task<HostCheck> CheckAsync(string host, CancellationToken ct = default) => Task.FromResult(result);
+    }
 }
 
 public class ChecklistTests

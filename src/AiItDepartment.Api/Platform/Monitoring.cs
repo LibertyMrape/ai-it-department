@@ -63,7 +63,7 @@ public sealed partial class MonitoringService(
             site.LastScanAt = now;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             await alerts.RaiseAsync(site.OrganisationId, $"site:{site.Id}:unreachable", AlertSeverity.Warning,
-                $"{site.Domain} could not be checked", ex.Message, ct).ConfigureAwait(false);
+                $"{site.Domain} could not be checked", ex.UserMessage(), ct).ConfigureAwait(false);
             throw;
         }
 

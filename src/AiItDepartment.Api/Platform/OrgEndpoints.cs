@@ -222,7 +222,7 @@ public static class OrgEndpoints
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new ApiError(ex.Message));
+                return Results.BadRequest(new ApiError(ex.UserMessage()));
             }
         }).AddEndpointFilter(Approver).RequireRateLimiting("probes");
 
@@ -573,7 +573,7 @@ public static class OrgEndpoints
             }
             catch (ArgumentException ex)
             {
-                return Results.BadRequest(new ApiError(ex.Message));
+                return Results.BadRequest(new ApiError(ex.UserMessage()));
             }
         }).RequireRateLimiting("help");
     }
