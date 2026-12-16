@@ -52,13 +52,23 @@ builder.Services.AddSingleton<ReportStore>();
 // ---- Customer platform: accounts, monitoring, fixes, help desk ----
 var dataDir = builder.Configuration["DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "data");
 Directory.CreateDirectory(dataDir);
-var connection = builder.Configuration.GetConnectionString("Default") ?? $"Data Source={Path.Combine(dataDir, "aiit.db")}";
-builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
-
-// Encryption keys for cookies and encrypted fields live outside the repo, in the data directory (a mounted volume in production).
-builder.Services.AddDataProtection()
-    .SetApplicationName("AiItDepartment")
-    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+var postgres = DatabaseSetup.PostgresConnection(builder.Configuration);
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("AiItDepartment");
+if (postgres is not null)
+{
+    // All platform times are UTC; store them as plain timestamps, as SQLite does.
+    AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+    builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(postgres));
+    // Sign-in encryption keys go in the database too, so nobody is signed out by a restart.
+    builder.Services.Configure<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>(o => o.XmlRepository = new PostgresXmlRepository(postgres));
+}
+else
+{
+    var connection = builder.Configuration.GetConnectionString("Default") ?? $"Data Source={Path.Combine(dataDir, "aiit.db")}";
+    builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
+    // Encryption keys for cookies and encrypted fields live outside the repo, in the data directory (a mounted volume in production).
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+}
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.AddAuthorization();
@@ -163,7 +173,7 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await DatabaseSetup.PrepareAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 
 app.UseForwardedHeaders();

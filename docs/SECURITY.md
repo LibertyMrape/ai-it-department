@@ -22,7 +22,7 @@
 - Every request, approval, result and undo is in the audit log.
 
 ## Data
-- SQLite database in `DataDirectory`. Alert email and WhatsApp numbers are encrypted with ASP.NET Data Protection; keys are stored in `DataDirectory/keys`, so back that folder up and protect it.
+- SQLite database in `DataDirectory`. Alert email and WhatsApp numbers are encrypted with ASP.NET Data Protection; keys are stored in `DataDirectory/keys` (or the `data_protection_keys` table when `DATABASE_URL` is set), so back them up and protect them.
 - Office agent tokens are shown once and stored only as SHA-256 hashes; they can be rotated or revoked.
 - Owners can export all data or delete the practice.
 

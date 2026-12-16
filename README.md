@@ -65,7 +65,7 @@ A multi-tenant service a practice signs up to. Everything below is in `src/AiItD
 The full requirement list and status is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). The corporate colour scheme and UI rules are in [docs/DESIGN.md](docs/DESIGN.md).
 
 <!-- status:start -->
-**Status** (updated automatically on 2026-12-16): 21 of 21 requirements done, 189 automated tests passing.
+**Status** (updated automatically on 2026-12-16): 21 of 21 requirements done, 192 automated tests passing.
 
 Still to come: Taking payments; Windows service installer for the agent; Real WhatsApp alert template; Sending real email.
 <!-- status:end -->
@@ -277,6 +277,7 @@ Portal settings (all optional, secrets from the environment only):
 | Section | Keys |
 |---|---|
 | `DataDirectory` | Where the SQLite database and encryption keys live (default `data`) |
+| `DATABASE_URL` | Optional PostgreSQL address; when set, data and sign-in keys are stored there instead of SQLite |
 | `Platform` | `AdminEmails` (provider console), `PublicUrl`, `AllowSignup`, `TrialDays` |
 | `Smtp` | `Host`, `Port`, `User`, `From`, `EnableSsl`; password via `Smtp__Password` |
 | `WhatsApp` | `PhoneNumberId`, `TemplateName`, `TemplateLanguage`, `TemplateHasBodyParameter`; `WhatsApp__AccessToken`, `WhatsApp__AppSecret`, `WhatsApp__VerifyToken` from the environment |
