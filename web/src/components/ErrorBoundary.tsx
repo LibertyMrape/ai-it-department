@@ -30,6 +30,7 @@ export class ErrorBoundary extends Component<Props, State> {
         </div>
         <h2 className="mt-4 text-base font-semibold">This page hit a problem</h2>
         <p className="mt-1 text-sm text-muted-foreground">Nothing was lost. Try the page again, or pick another page from the menu.</p>
+        <p className="mt-3 break-words font-mono text-[11px] text-muted-foreground">{String(this.state.error.message || this.state.error).slice(0, 300)}</p>
         <Button className="mt-5" variant="outline" onClick={() => this.setState({ error: null })}>
           <RotateCcw /> Try again
         </Button>
